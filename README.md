@@ -91,7 +91,7 @@ O `Dockerfile` é multi-stage (dependências → build → runtime mínimo), rod
 
 | Comando | O que faz |
 |---|---|
-| `web` (padrão) | aplica migrações (se `MIGRATE_ON_START=true`) e sobe o app |
+| `web` (padrão) | aplica migrações (se `MIGRATE_ON_START=true`), cria o primeiro Super Admin quando configurado e sobe o app |
 | `worker` | processador da fila de mensagens |
 | `migrate` | só aplica as migrações |
 | `create-super-admin --email ...` | cria um Super Admin |
@@ -127,6 +127,8 @@ O app roda na Vercel sem Docker. O processador contínuo não existe lá; a fila
 Na Vercel o pool de conexões usa até 3 conexões por instância (ajuste com `DATABASE_POOL_MAX`).
 
 ## Primeiro Super Admin
+
+Em Docker, inclusive no Coolify, defina `SUPER_ADMIN_EMAIL` e `SUPER_ADMIN_PASSWORD` (mínimo de 12 caracteres) como variáveis de execução do serviço web. O container cria a primeira conta depois das migrações. Se já houver um Super Admin, a inicialização preserva a conta e a senha existentes. Depois que a conta for criada, você pode remover essas duas variáveis.
 
 Não existe cadastro público. O primeiro Super Admin é criado por um script que exige acesso ao servidor e ao banco. A senha é lida da entrada padrão (não fica no histórico do shell) ou de `SUPER_ADMIN_PASSWORD`, com no mínimo 12 caracteres:
 
