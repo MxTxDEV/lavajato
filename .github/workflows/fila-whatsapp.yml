@@ -1,0 +1,35 @@
+# Processa a fila de mensagens automáticas do WhatsApp a cada 5 minutos.
+# Não usa segredo: o GitHub assina um token OIDC a cada execução e o app
+# confere que veio deste repositório (variável CRON_GITHUB_REPOSITORY na Vercel).
+# O GitHub pode atrasar execuções agendadas alguns minutos em horários de pico.
+name: Fila do WhatsApp
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+concurrency:
+  group: fila-whatsapp
+  cancel-in-progress: false
+
+jobs:
+  processar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Chamar o processador da fila
+        env:
+          APP_URL: ${{ vars.LAVAJATO_URL || 'https://lavajato-gray.vercel.app' }}
+        run: |
+          set -euo pipefail
+          TOKEN=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=lavajato-fila" | jq -r .value)
+          echo "::add-mask::$TOKEN"
+          curl -fsS --retry 2 --max-time 60 -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            "$APP_URL/api/cron/process-messages"
+          echo
