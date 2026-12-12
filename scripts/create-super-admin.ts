@@ -5,6 +5,9 @@
  * Uso:
  *   SUPER_ADMIN_PASSWORD='senha-forte' npm run admin:create -- --email admin@empresa.com --name "Nome"
  * ou sem a variável: a senha é lida da entrada padrão (não aparece no histórico do shell).
+ *
+ * --if-none: não faz nada (e sai com sucesso) se já existir algum Super Admin.
+ * Usado pelo bootstrap do build da Vercel, que assim só age uma única vez.
  */
 import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
@@ -34,6 +37,13 @@ async function main() {
   const name = arg("name")?.trim() || "Super Admin";
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     throw new Error("Informe --email válido.");
+  }
+  if (process.argv.includes("--if-none")) {
+    const [any] = await db.select({ id: user.id }).from(user).where(eq(user.isSuperAdmin, true)).limit(1);
+    if (any) {
+      console.log("Já existe um Super Admin; nada a fazer.");
+      return;
+    }
   }
   const password = await readPassword();
   if (password.length < 12) throw new Error("A senha do Super Admin precisa ter pelo menos 12 caracteres.");

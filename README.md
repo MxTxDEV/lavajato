@@ -116,7 +116,7 @@ O app roda na Vercel sem Docker. O processador contínuo não existe lá; a fila
 2. **Variáveis** (*Settings › Environment Variables*): `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `WHATSAPP_PROVIDER=disabled` e, se for usar o WhatsApp automático, `CRON_SECRET` e `WHATSAPP_TOKEN_ENCRYPTION_KEY`. `BETTER_AUTH_URL` só é necessária com domínio próprio.
 3. **Branch de produção:** em *Settings › Git*, use `main`.
 4. **Deploy:** a Vercel roda `npm run vercel-build`, que em produção aplica as migrações antes do `next build` (prévias não tocam no banco) e falha com mensagem clara se `DATABASE_URL` não existir.
-5. **Primeiro Super Admin:** na sua máquina, com a `DATABASE_URL` de produção (copie da Vercel, sem colar em chat ou commit):
+5. **Primeiro Super Admin:** sem acesso local ao banco, crie as variáveis secretas `BOOTSTRAP_SUPER_ADMIN_EMAIL` e `BOOTSTRAP_SUPER_ADMIN_PASSWORD` (mín. 12 caracteres) e faça um deploy de produção: o build cria o Super Admin uma única vez (só se ainda não existir nenhum). Depois apague as duas variáveis. Ou, na sua máquina, com a `DATABASE_URL` de produção (sem colar em chat ou commit):
 
    ```bash
    DATABASE_URL='...' npm run admin:create -- --email voce@suaempresa.com.br
