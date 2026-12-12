@@ -16,9 +16,9 @@ import {
   verifyAction,
 } from "@/app/app/actions";
 import { DELIVERY_STATUS_LABEL, EVENT_LABEL, JOB_STATUS_LABEL, type MessageEvent } from "@/lib/labels";
-import { TEMPLATE_VARIABLES } from "@/lib/message-template";
 import { fmtDateTime } from "@/lib/time";
 import { TemplateEditor } from "./template-editor";
+import { AutomationForm } from "./automation-form";
 
 export const metadata: Metadata = { title: "WhatsApp" };
 
@@ -146,65 +146,27 @@ export default async function WhatsAppPage() {
           </ActionForm>
         </Card>
         <div className="space-y-3">
-          {settings.automations.map((a) => {
-            const current = settings.templates.find((t) => t.name === a.templateName && t.language === a.templateLanguage);
-            const slots = Math.max(current?.bodyParamCount ?? 0, a.bodyParams.length);
-            return (
-              <Card key={a.event}>
-                <ActionForm action={automationAction.bind(null, a.event as MessageEvent)}>
-                  <div className="mb-2 flex items-center justify-between">
-                    <h3 className="font-medium">{EVENT_LABEL[a.event as MessageEvent]}</h3>
-                    {a.enabled ? <Badge tone="green">Ligada</Badge> : <Badge>Desligada</Badge>}
-                  </div>
-                  <Field label="Template aprovado pela Meta" htmlFor={`t-${a.event}`}>
-                    <select
-                      id={`t-${a.event}`}
-                      name="template"
-                      className="input"
-                      defaultValue={a.templateName ? `${a.templateName}|${a.templateLanguage}` : ""}
-                      disabled={!connected}
-                    >
-                      <option value="">— escolha —</option>
-                      {settings.templates.map((t) => (
-                        <option key={t.id} value={`${t.name}|${t.language}`} disabled={t.status !== "APPROVED"}>
-                          {t.name} ({t.language}) {t.status !== "APPROVED" ? `· ${t.status}` : `· ${t.bodyParamCount} variáveis`}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  {current?.bodyText && <p className="mb-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">{current.bodyText}</p>}
-                  {slots > 0 && (
-                    <fieldset className="mb-2">
-                      <legend className="label">Variáveis do template</legend>
-                      <div className="grid grid-cols-2 gap-2">
-                        {Array.from({ length: slots }).map((_, i) => (
-                          <label key={i} className="text-xs">
-                            {`{{${i + 1}}}`}
-                            <select name="param" className="input mt-1 py-2" defaultValue={a.bodyParams[i] ?? ""} disabled={!connected}>
-                              <option value="">—</option>
-                              {TEMPLATE_VARIABLES.map((v) => (
-                                <option key={v} value={v}>
-                                  {v}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        ))}
-                      </div>
-                      <p className="mt-1 text-xs text-slate-500">Ao trocar de template, salve uma vez para ver as variáveis dele.</p>
-                    </fieldset>
-                  )}
-                  <label className="mb-3 flex items-center gap-3 text-sm">
-                    <input type="checkbox" name="enabled" defaultChecked={a.enabled} disabled={!connected} className="h-5 w-5 accent-brand-600" />
-                    Enviar automaticamente
-                  </label>
-                  <SubmitButton size="sm" variant="secondary">
-                    Salvar automação
-                  </SubmitButton>
-                </ActionForm>
-              </Card>
-            );
-          })}
+          {settings.automations.map((a) => (
+            <Card key={a.event}>
+              <AutomationForm
+                title={EVENT_LABEL[a.event as MessageEvent]}
+                eventId={a.event}
+                enabled={a.enabled}
+                current={a.templateName ? `${a.templateName}|${a.templateLanguage}` : ""}
+                params={a.bodyParams}
+                templates={settings.templates.map((t) => ({
+                  id: t.id,
+                  name: t.name,
+                  language: t.language,
+                  status: t.status,
+                  bodyParamCount: t.bodyParamCount,
+                  bodyText: t.bodyText,
+                }))}
+                connected={connected}
+                action={automationAction.bind(null, a.event as MessageEvent)}
+              />
+            </Card>
+          ))}
         </div>
         {connected && approved.length === 0 && (
           <p className="mt-2 text-sm text-amber-700">Nenhum template aprovado encontrado na sua conta Meta.</p>

@@ -9,3 +9,6 @@ next-env.d.ts
 coverage/
 test-results/
 playwright-report/
+e2e/screens/
+dist-scripts/
+AGENTS.md

@@ -59,9 +59,9 @@ export async function resendInviteAction(companyId: string, invitationId: string
   return runAction(async () => {
     const ctx = await requirePlatformAction();
     const r = await resendInvitation(ctx, companyId, invitationId);
-    revalidatePath(`/admin/empresas/${companyId}`);
+    // Sem revalidar aqui: a lista recarregada desmontaria o link antes de ser copiado.
     return { url: r.url };
-  }, "Novo link gerado. O link anterior deixou de funcionar.");
+  }, "Novo link gerado. O link anterior deixou de funcionar (recarregue a página para ver a lista atualizada).");
 }
 
 export async function revokeInviteAction(companyId: string, invitationId: string): Promise<ActionResult> {

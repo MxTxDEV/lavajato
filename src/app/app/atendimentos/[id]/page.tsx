@@ -175,6 +175,11 @@ export default async function AppointmentPage({
                 <dd className={balance > 0 ? "font-bold text-amber-700" : "font-bold"}>{formatBRL(Math.max(balance, 0))}</dd>
               </div>
             </dl>
+            {balance <= 0 && a.agreedTotalCents > 0 && (
+              <p className="mt-2 rounded-lg bg-emerald-50 py-1 text-center text-sm font-semibold text-emerald-800" role="status">
+                ✓ Pago integralmente
+              </p>
+            )}
             {a.status === "delivered" && balance > 0 && (
               <p className="mt-2 text-center text-xs text-amber-700">Entregue, mas ainda não pago totalmente.</p>
             )}

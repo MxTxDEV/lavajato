@@ -1,0 +1,49 @@
+# Ambiente local completo: Postgres + app + processador da fila.
+# Antes: cp .env.example .env e preencha BETTER_AUTH_SECRET (e, se quiser, as chaves do WhatsApp).
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    environment:
+      POSTGRES_USER: lavajato
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lavajato}
+      POSTGRES_DB: lavajato
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lavajato -d lavajato"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-bookworm-slim}
+    image: lavajato:local
+    command: ["web"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://lavajato:${POSTGRES_PASSWORD:-lavajato}@db:5432/lavajato
+      MIGRATE_ON_START: "true"
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    image: lavajato:local
+    command: ["worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://lavajato:${POSTGRES_PASSWORD:-lavajato}@db:5432/lavajato
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

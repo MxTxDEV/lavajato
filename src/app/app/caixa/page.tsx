@@ -65,10 +65,10 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
 
       <Card className="mb-6">
         <p className="text-sm text-slate-500">{label} · saldo do caixa</p>
-        <p className="text-3xl font-bold">{formatBRL(summary.net)}</p>
+        <p className="text-3xl font-bold" data-testid="saldo-caixa">{formatBRL(summary.net)}</p>
         <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
           {(["pix", "cash", "card"] as const).map((m) => (
-            <div key={m} className="rounded-xl bg-slate-50 p-2">
+            <div key={m} className="rounded-xl bg-slate-50 p-2" data-testid={`caixa-${m}`}>
               <dt className="text-xs text-slate-500">{METHOD_LABEL[m]}</dt>
               <dd className="font-semibold">{formatBRL(summary.byMethod[m])}</dd>
             </div>
