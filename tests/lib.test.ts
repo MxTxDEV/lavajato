@@ -1,3 +1,4 @@
+import { normalizeDatabaseUrl } from "@/server/db";
 import { appBaseUrl } from "@/server/env";
 import { describe, expect, it } from "vitest";
 import { normalizePhoneE164 } from "@/lib/phone";
@@ -87,5 +88,20 @@ describe("appBaseUrl", () => {
 
   it("cai para localhost sem configuração", () => {
     withEnv({}, () => expect(appBaseUrl()).toBe("http://localhost:3000"));
+  });
+});
+
+describe("normalizeDatabaseUrl", () => {
+  it("fixa verify-full no lugar de require/prefer/verify-ca", () => {
+    expect(normalizeDatabaseUrl("postgres://u:p@h/db?sslmode=require")).toBe("postgres://u:p@h/db?sslmode=verify-full");
+    expect(normalizeDatabaseUrl("postgres://u:p@h/db?sslmode=require&channel_binding=require")).toBe(
+      "postgres://u:p@h/db?sslmode=verify-full&channel_binding=require",
+    );
+    expect(normalizeDatabaseUrl("postgres://u:p@h/db?a=1&sslmode=prefer")).toBe("postgres://u:p@h/db?a=1&sslmode=verify-full");
+  });
+
+  it("não mexe em URLs sem sslmode ou com outro modo", () => {
+    expect(normalizeDatabaseUrl("postgres://u:p@localhost:5432/db")).toBe("postgres://u:p@localhost:5432/db");
+    expect(normalizeDatabaseUrl("postgres://u:p@h/db?sslmode=disable")).toBe("postgres://u:p@h/db?sslmode=disable");
   });
 });
