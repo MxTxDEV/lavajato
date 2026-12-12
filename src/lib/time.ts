@@ -76,3 +76,8 @@ export function hhmmToMinutes(s: string): number | null {
   if (h > 24 || mi > 59 || (h === 24 && mi > 0)) return null;
   return h * 60 + mi;
 }
+
+/** Instante atual (isolado para uso em componentes de servidor). */
+export function nowMs(): number {
+  return Date.now();
+}
