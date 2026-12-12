@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { COMPANY_COOKIE, SUPPORT_COOKIE, requirePlatformAction } from "@/server/session";
 import { usesHttps } from "@/server/env";
 import { startSupportSession } from "@/server/services/support";
+import { createSuperAdmin } from "@/server/services/super-admin";
 import { runAction, str, type ActionResult } from "@/server/action";
 import {
   activateCompany,
@@ -26,6 +27,19 @@ function companyInput(fd: FormData) {
     contactEmail: str(fd, "contactEmail"),
     contactPhone: str(fd, "contactPhone"),
   };
+}
+
+export async function createSuperAdminAction(_p: unknown, fd: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const ctx = await requirePlatformAction();
+    await createSuperAdmin(ctx, {
+      name: str(fd, "name"),
+      email: str(fd, "email"),
+      password: str(fd, "password"),
+      confirmation: str(fd, "confirmation"),
+    });
+    revalidatePath("/admin/auditoria");
+  }, "Super Admin criado. A nova conta pode entrar pelo painel e configurar a verificação em duas etapas.");
 }
 
 export async function createCompanyAction(_p: unknown, fd: FormData): Promise<ActionResult> {
