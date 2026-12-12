@@ -10,14 +10,15 @@ SaaS multiempresa para pequenos lava-jatos: agenda, fila de lavagem, clientes e 
 1. [Funcionalidades](#funcionalidades)
 2. [Rodando localmente](#rodando-localmente)
 3. [Docker](#docker)
-4. [Primeiro Super Admin](#primeiro-super-admin)
-5. [Configuração (variáveis de ambiente)](#configuração)
-6. [WhatsApp](#whatsapp)
-7. [Processador da fila](#processador-da-fila)
-8. [Segurança e isolamento](#segurança-e-isolamento)
-9. [Testes](#testes)
-10. [Diagnóstico de falhas](#diagnóstico-de-falhas)
-11. [Estrutura do código](#estrutura-do-código)
+4. [Vercel](#vercel)
+5. [Primeiro Super Admin](#primeiro-super-admin)
+6. [Configuração (variáveis de ambiente)](#configuração)
+7. [WhatsApp](#whatsapp)
+8. [Processador da fila](#processador-da-fila)
+9. [Segurança e isolamento](#segurança-e-isolamento)
+10. [Testes](#testes)
+11. [Diagnóstico de falhas](#diagnóstico-de-falhas)
+12. [Estrutura do código](#estrutura-do-código)
 
 ## Funcionalidades
 
@@ -107,6 +108,24 @@ docker compose up -d --build
 
 O app fica em http://localhost:3000. Variáveis úteis do compose: `POSTGRES_PASSWORD`, `NODE_IMAGE` e `POSTGRES_IMAGE` (para usar um espelho de registro, p.ex. `mirror.gcr.io/library/postgres:16-alpine`). Atrás de proxy com CA própria, passe o certificado como secret de build: `docker build --secret id=extra_ca,src=/caminho/ca.crt .`
 
+## Vercel
+
+O app roda na Vercel sem Docker. O processador contínuo não existe lá; a fila é processada pela rota de cron.
+
+1. **Banco:** em *Storage*, conecte um Postgres (Neon) ao projeto, para *Production* e *Preview*. A integração cria `DATABASE_URL`. Prefira a URL com *pooling*.
+2. **Variáveis** (*Settings › Environment Variables*): `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `WHATSAPP_PROVIDER=disabled` e, se for usar o WhatsApp automático, `CRON_SECRET` e `WHATSAPP_TOKEN_ENCRYPTION_KEY`. `BETTER_AUTH_URL` só é necessária com domínio próprio.
+3. **Branch de produção:** em *Settings › Git*, use `main`.
+4. **Deploy:** a Vercel roda `npm run vercel-build`, que em produção aplica as migrações antes do `next build` (prévias não tocam no banco) e falha com mensagem clara se `DATABASE_URL` não existir.
+5. **Primeiro Super Admin:** na sua máquina, com a `DATABASE_URL` de produção (copie da Vercel, sem colar em chat ou commit):
+
+   ```bash
+   DATABASE_URL='...' npm run admin:create -- --email voce@suaempresa.com.br
+   ```
+
+6. **Fila de mensagens:** o Vercel Cron chama `GET /api/cron/process-messages` com `Authorization: Bearer $CRON_SECRET`. No plano Hobby o cron roda no máximo uma vez por dia, o que não serve para lembretes; use o plano Pro (adicione `"crons": [{ "path": "/api/cron/process-messages", "schedule": "* * * * *" }]` ao `vercel.json`) ou um agendador externo que chame a rota a cada minuto.
+
+Na Vercel o pool de conexões usa até 3 conexões por instância (ajuste com `DATABASE_POOL_MAX`).
+
 ## Primeiro Super Admin
 
 Não existe cadastro público. O primeiro Super Admin é criado por um script que exige acesso ao servidor e ao banco. A senha é lida da entrada padrão (não fica no histórico do shell) ou de `SUPER_ADMIN_PASSWORD`, com no mínimo 12 caracteres:
@@ -125,7 +144,7 @@ Depois entre em `/admin/entrar` e ative a verificação em duas etapas em **Segu
 
 ## Configuração
 
-Veja `.env.example`. Obrigatórias: `DATABASE_URL`, `BETTER_AUTH_SECRET` e `BETTER_AUTH_URL` (URL pública, usada nos links de convite e para ativar cookies `Secure` com https). Todas as outras são opcionais:
+Veja `.env.example`. Obrigatórias: `DATABASE_URL`, `BETTER_AUTH_SECRET` e `BETTER_AUTH_URL` (URL pública, usada nos links de convite e para ativar cookies `Secure` com https; na Vercel pode ficar vazia, e o app usa o domínio de produção do projeto). Todas as outras são opcionais:
 
 | Variável | Para quê |
 |---|---|

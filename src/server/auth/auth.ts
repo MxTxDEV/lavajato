@@ -4,12 +4,13 @@ import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
+import { appBaseUrl, usesHttps } from "@/server/env";
 
 function createAuth() {
   return betterAuth({
     appName: "LavaJato",
     secret: process.env.BETTER_AUTH_SECRET,
-    baseURL: process.env.BETTER_AUTH_URL,
+    baseURL: appBaseUrl(),
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {
@@ -38,7 +39,7 @@ function createAuth() {
     },
     rateLimit: { enabled: process.env.NODE_ENV === "production", window: 60, max: 30 },
     advanced: {
-      useSecureCookies: process.env.BETTER_AUTH_URL?.startsWith("https://") ?? false,
+      useSecureCookies: usesHttps(),
     },
     plugins: [twoFactor({ issuer: "LavaJato Admin" }), nextCookies()],
   });
