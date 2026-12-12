@@ -23,7 +23,7 @@ function createAuth() {
     }),
     emailAndPassword: {
       enabled: true,
-      // Sem cadastro público: contas nascem apenas de convites ou do script de Super Admin.
+      // Sem cadastro público: contas nascem por convite ou provisionamento administrativo.
       disableSignUp: true,
       minPasswordLength: 10,
       maxPasswordLength: 128,

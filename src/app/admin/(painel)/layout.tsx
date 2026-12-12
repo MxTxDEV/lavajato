@@ -20,6 +20,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <Link href="/admin/auditoria" className="hover:underline">
               Auditoria
             </Link>
+            <Link href="/admin/super-admins/novo" className="hover:underline">
+              Novo Super Admin
+            </Link>
             <Link href="/admin/seguranca" className="hover:underline">
               Segurança {admin.twoFactorEnabled ? "✓" : "(ative o 2FA)"}
             </Link>
