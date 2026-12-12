@@ -16,6 +16,14 @@ const schema = z.object({
   META_APP_SECRET: z.string().optional(),
   META_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
   CRON_SECRET: z.string().optional(),
+  /**
+   * Repositório "dono/nome" cujo GitHub Actions pode chamar o processador da
+   * fila com um token OIDC do próprio GitHub (sem segredo compartilhado).
+   */
+  CRON_GITHUB_REPOSITORY: z
+    .string()
+    .regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/, "CRON_GITHUB_REPOSITORY deve ser dono/repositorio")
+    .optional(),
   /** Habilita login de demonstração (apenas fora de produção). */
   DEMO_MODE: z.enum(["true", "false"]).default("false"),
 });

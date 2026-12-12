@@ -156,6 +156,7 @@ Veja `.env.example`. Obrigatórias: `DATABASE_URL`, `BETTER_AUTH_SECRET` e `BETT
 | `META_GRAPH_VERSION` | Versão da Graph API (padrão `v23.0`). |
 | `WORKER_INTERVAL_SECONDS` | Intervalo do worker (padrão 30). |
 | `CRON_SECRET` | Habilita `POST /api/cron/process-messages` para agendadores externos. |
+| `CRON_GITHUB_REPOSITORY` | `dono/repositorio` cujo GitHub Actions pode chamar o processador da fila com token OIDC (sem segredo). |
 | `DEMO_MODE` | Atalhos de login das contas do seed. Recusado em produção. |
 
 O servidor valida a configuração ao iniciar e se recusa a subir em produção com `WHATSAPP_PROVIDER=simulator` ou `DEMO_MODE=true`.
@@ -202,6 +203,9 @@ Escolha uma das opções:
 - **Worker contínuo** (recomendado): `npm run worker` (ou o serviço `worker` do compose). Pode rodar em mais de uma instância: os jobs são reivindicados com `FOR UPDATE SKIP LOCKED`.
 - **Uma passada** (cron do sistema): `npm run worker -- --once`.
 - **HTTP** (agendador da hospedagem): `POST /api/cron/process-messages` com `Authorization: Bearer $CRON_SECRET`, a cada minuto.
+- **GitHub Actions** (grátis em repositório público, sem segredo): o workflow `.github/workflows/fila-whatsapp.yml` chama o endpoint a cada 5 minutos com o token OIDC que o GitHub assina a cada execução. Na hospedagem, defina `CRON_GITHUB_REPOSITORY=dono/repositorio`; o app confere emissor, público (`lavajato-fila`), repositório e evento (`schedule` ou `workflow_dispatch`). Para outra URL, crie a variável de repositório `LAVAJATO_URL`. O GitHub pode atrasar execuções agendadas em horário de pico e pausa agendamentos de repositórios públicos sem atividade há 60 dias.
+
+Além disso, confirmação, remarcação, cancelamento e "carro pronto" são processados logo após a ação que os gerou (`after()` do Next.js), então saem na hora. O processador agendado cobre os lembretes e qualquer envio que tenha ficado para trás.
 
 Sem processador, o app funciona normalmente; os envios automáticos ficam como "Agendada".
 
@@ -209,7 +213,7 @@ Sem processador, o app funciona normalmente; os envios automáticos ficam como "
 
 - Cada ação é autorizada no servidor. A empresa vem da **sessão + vínculo ativo** (`resolveTenantContext`); o cookie de "empresa atual" é só uma preferência e é revalidado a cada requisição. Toda consulta, escrita, relatório, job e webhook filtra por `company_id`.
 - Papéis: **dono** (tudo na empresa) e **atendente** (agenda, clientes, veículos e fila; caixa só com permissão dada pelo dono).
-- Super Admin vê métricas agregadas e dados da equipe, não os clientes. Operações administrativas ficam na auditoria (`/admin/auditoria`). Ações sensíveis da empresa (pagamentos, estornos, equipe, consentimento, WhatsApp) também são auditadas.
+- Super Admin vê métricas agregadas e dados da equipe. Para conferir um lava-jato por dentro, usa o **modo suporte** (botão **Entrar como Super Admin** na página da empresa): opera com poderes de dono por até 2 horas, com faixa de aviso em todas as telas. O cookie guarda só o id do registro em `support_sessions`, revalidado a cada requisição (mesmo usuário, aberto, dentro da validade, ainda Super Admin com 2FA, empresa ativa). Entrada, saída e tudo o que for feito ficam na auditoria com o Super Admin como autor. Operações administrativas ficam na auditoria (`/admin/auditoria`). Ações sensíveis da empresa (pagamentos, estornos, equipe, consentimento, WhatsApp) também são auditadas.
 - Senhas com hash (Better Auth), mínimo de 10 caracteres (12 para Super Admin), limite de tentativas em produção, convites guardados apenas como hash SHA-256.
 - Cabeçalhos de segurança (`X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`).
 

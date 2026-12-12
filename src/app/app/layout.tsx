@@ -1,15 +1,25 @@
 import Link from "next/link";
 import { requireTenantPage, listMyCompanies } from "@/server/session";
 import { BottomNav, SideNav } from "@/components/app-nav";
-import { signOutAction, switchCompanyAction } from "@/app/actions";
+import { exitSupportAction, signOutAction, switchCompanyAction } from "@/app/actions";
 import { buttonClass } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function TenantLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireTenantPage();
-  const companies = await listMyCompanies(ctx.userId);
+  const support = !!ctx.supportSessionId;
+  const companies = support ? [] : await listMyCompanies(ctx.userId);
   return (
+    <>
+    {support && (
+      <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-100 px-4 py-2 text-center text-sm font-medium text-amber-900 ring-1 ring-amber-300">
+        <span>Modo suporte: você está dentro de {ctx.companyName} como Super Admin. Tudo o que fizer fica na auditoria.</span>
+        <form action={exitSupportAction}>
+          <button className="underline underline-offset-2 hover:no-underline">Voltar ao painel da plataforma</button>
+        </form>
+      </div>
+    )}
     <div className="min-h-dvh md:flex">
       <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white p-4 md:block">
         <p className="mb-1 text-xs uppercase text-slate-400">Lava-jato</p>
@@ -33,9 +43,15 @@ export default async function TenantLayout({ children }: { children: React.React
             <button className="mt-2 text-sm text-brand-700 underline">Trocar</button>
           </form>
         )}
-        <form action={signOutAction} className="mt-6">
-          <button className="text-sm text-slate-500 hover:underline">Sair</button>
-        </form>
+        {support ? (
+          <form action={exitSupportAction} className="mt-6">
+            <button className="text-sm text-slate-500 hover:underline">Sair do modo suporte</button>
+          </form>
+        ) : (
+          <form action={signOutAction} className="mt-6">
+            <button className="text-sm text-slate-500 hover:underline">Sair</button>
+          </form>
+        )}
       </aside>
       <div className="flex-1">
         <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
@@ -45,5 +61,6 @@ export default async function TenantLayout({ children }: { children: React.React
       </div>
       <BottomNav />
     </div>
+    </>
   );
 }

@@ -14,8 +14,11 @@ import {
   type TenantContext,
 } from "./context";
 import { superAdminRequiresMfa } from "./env";
+import { resolveSupportContext } from "./services/support";
 
 export const COMPANY_COOKIE = "lj_empresa";
+/** Id do modo suporte (Super Admin dentro de um lava-jato). Revalidado a cada requisição. */
+export const SUPPORT_COOKIE = "lj_suporte";
 
 export const getSession = cache(async () => {
   const s = await getAuth().api.getSession({ headers: await headers() });
@@ -45,7 +48,17 @@ export async function listMyCompanies(userId: string) {
  */
 export const getTenant = cache(async (): Promise<TenantContext | { error: AppError }> => {
   const u = await requireUser();
-  if (u.isSuperAdmin) redirect("/admin");
+  if (u.isSuperAdmin) {
+    // Super Admin só entra num lava-jato pelo modo suporte, aberto no painel da plataforma.
+    const supportId = (await cookies()).get(SUPPORT_COOKIE)?.value;
+    if (!supportId) redirect("/admin");
+    try {
+      return await resolveSupportContext(u.id, supportId);
+    } catch (err) {
+      if (err instanceof AppError) redirect("/admin");
+      throw err;
+    }
+  }
   const mine = await listMyCompanies(u.id);
   if (mine.length === 0) return { error: new AppError("FORBIDDEN", "Sua conta não está vinculada a nenhum lava-jato.") };
   const preferred = (await cookies()).get(COMPANY_COOKIE)?.value;

@@ -1,17 +1,18 @@
-import { safeEqual } from "@/server/crypto";
+import { isAuthorizedCronRequest } from "@/server/cron-auth";
 import { processDueJobs } from "@/server/whatsapp/processor";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Alternativa ao worker contínuo (npm run worker): um agendador externo
- * chama este endpoint a cada minuto com "Authorization: Bearer $CRON_SECRET".
- * Aceita POST e GET (o Vercel Cron chama com GET e envia esse mesmo cabeçalho).
+ * Processador da fila para quem não roda o worker contínuo (npm run worker).
+ * Aceita "Authorization: Bearer $CRON_SECRET" (agendador externo ou Vercel
+ * Cron, que chama com GET) ou o token OIDC do GitHub Actions do repositório
+ * configurado em CRON_GITHUB_REPOSITORY (.github/workflows/fila-whatsapp.yml).
  */
 async function handle(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  const auth = req.headers.get("authorization") ?? "";
-  if (!secret || !safeEqual(auth, `Bearer ${secret}`)) return new Response("Unauthorized", { status: 401 });
+  if (!(await isAuthorizedCronRequest(req.headers.get("authorization")))) {
+    return new Response("Unauthorized", { status: 401 });
+  }
   const summary = await processDueJobs();
   return Response.json(summary);
 }
