@@ -14,6 +14,8 @@ export type TenantContext = {
   canCash: boolean;
   timezone: string;
   companyName: string;
+  /** Presente quando é o Super Admin dentro do lava-jato (modo suporte). */
+  supportSessionId?: string;
 };
 
 export type PlatformContext = { kind: "platform"; userId: string };

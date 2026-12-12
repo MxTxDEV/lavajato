@@ -29,6 +29,7 @@ import {
 } from "@/server/services/whatsapp";
 import { processWebhookPayload } from "@/server/whatsapp/webhook";
 import { providerMode } from "@/server/whatsapp";
+import { kickQueue } from "@/server/whatsapp/kick";
 import { parseBRLToCents } from "@/lib/money";
 import type { AppointmentStatus, MessageEvent } from "@/lib/labels";
 import { TEMPLATE_VARIABLES } from "@/lib/message-template";
@@ -62,6 +63,7 @@ export async function createAppointmentAction(_p: unknown, fd: FormData): Promis
       walkIn,
       idempotencyKey: str(fd, "idempotencyKey"),
     });
+    kickQueue();
     target = `/app/atendimentos/${appointment.id}?novo=1`;
   });
   if (target) redirect(target);
@@ -85,6 +87,7 @@ export async function changeStatusAction(
     const ctx = await requireTenantAction();
     if (!STATUSES.includes(to)) throw invalid("Status inválido.");
     await changeStatus(ctx, id, to, { expectedFrom: from, note: fd ? str(fd, "note") : undefined });
+    kickQueue();
     revalidatePath("/app", "layout");
   });
 }
@@ -93,6 +96,7 @@ export async function rescheduleAction(id: string, _p: unknown, fd: FormData): P
   return runAction(async () => {
     const ctx = await requireTenantAction();
     await rescheduleAppointment(ctx, id, str(fd, "date"), str(fd, "time"));
+    kickQueue();
     revalidatePath("/app", "layout");
   }, "Atendimento remarcado.");
 }
@@ -391,6 +395,7 @@ export async function retryJobAction(jobId: string, _p: unknown, fd: FormData): 
   return runAction(async () => {
     const ctx = await requireTenantAction();
     await retryJob(ctx, jobId, fd.get("confirmUnknown") === "1");
+    kickQueue();
     revalidatePath("/app", "layout");
   }, "Envio colocado na fila novamente.");
 }

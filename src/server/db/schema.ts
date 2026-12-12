@@ -643,3 +643,29 @@ export const auditLogs = pgTable(
     index("audit_logs_scope_idx").on(t.scope, t.createdAt),
   ],
 );
+
+/* ------------------------------------------------------------------ */
+/* Modo suporte: Super Admin dentro de um lava-jato                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Acesso temporário do Super Admin a um lava-jato, com poderes de dono.
+ * O id vai num cookie httpOnly; o servidor sempre revalida aqui (dono do
+ * registro, validade, encerramento) e o usuário precisa continuar Super Admin.
+ */
+export const supportSessions = pgTable(
+  "support_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    superAdminUserId: text("super_admin_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    expiresAt: ts("expires_at").notNull(),
+    endedAt: ts("ended_at"),
+  },
+  (t) => [index("support_sessions_user_idx").on(t.superAdminUserId, t.createdAt)],
+);

@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { requirePlatformAction } from "@/server/session";
+import { COMPANY_COOKIE, SUPPORT_COOKIE, requirePlatformAction } from "@/server/session";
+import { usesHttps } from "@/server/env";
+import { startSupportSession } from "@/server/services/support";
 import { runAction, str, type ActionResult } from "@/server/action";
 import {
   activateCompany,
@@ -86,4 +89,19 @@ export async function activateAction(companyId: string): Promise<ActionResult> {
     await activateCompany(ctx, companyId);
     revalidatePath(`/admin/empresas/${companyId}`);
   }, "Empresa reativada.");
+}
+
+/** Modo suporte: o Super Admin entra no lava-jato com poderes de dono, por 2 horas, com auditoria. */
+export async function enterSupportAction(companyId: string): Promise<ActionResult> {
+  let ok = false;
+  const res = await runAction(async () => {
+    const ctx = await requirePlatformAction();
+    const s = await startSupportSession(ctx, companyId);
+    const jar = await cookies();
+    jar.set(SUPPORT_COOKIE, s.id, { httpOnly: true, sameSite: "lax", path: "/", secure: usesHttps(), expires: s.expiresAt });
+    jar.delete(COMPANY_COOKIE);
+    ok = true;
+  });
+  if (ok) redirect("/app/hoje");
+  return res as ActionResult;
 }
