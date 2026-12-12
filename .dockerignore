@@ -1,0 +1,10 @@
+node_modules
+.next
+dist-scripts
+.git
+.env
+.env.*
+!.env.example
+e2e/screens
+coverage
+*.log
