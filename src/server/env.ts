@@ -4,7 +4,8 @@ const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL é obrigatório"),
   BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET precisa de 32+ caracteres"),
-  BETTER_AUTH_URL: z.string().url().default("http://localhost:3000"),
+  /** URL pública. Na Vercel, se vazia, usa o domínio de produção/deploy informado pela plataforma. */
+  BETTER_AUTH_URL: z.string().url().optional(),
   /** Exigir MFA (TOTP) para Super Admin. Padrão: true em produção. */
   SUPER_ADMIN_REQUIRE_MFA: z.enum(["true", "false"]).optional(),
   /** Chave AES-256 (32 bytes em base64) para cifrar tokens Meta. */
@@ -55,4 +56,21 @@ export function superAdminRequiresMfa() {
 
 export function demoEnabled() {
   return !isProduction() && env().DEMO_MODE === "true";
+}
+
+/**
+ * URL pública do app (links de convite, cookies seguros, Better Auth).
+ * Ordem: BETTER_AUTH_URL → domínio de produção da Vercel → URL do deploy da Vercel → localhost.
+ */
+export function appBaseUrl(): string {
+  const explicit = process.env.BETTER_AUTH_URL?.trim();
+  if (explicit) return explicit.replace(/\/+$/, "");
+  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (process.env.VERCEL_ENV === "production" && prod) return `https://${prod}`;
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return "http://localhost:3000";
+}
+
+export function usesHttps(): boolean {
+  return appBaseUrl().startsWith("https://");
 }

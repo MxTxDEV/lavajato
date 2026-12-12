@@ -1,3 +1,4 @@
+import { appBaseUrl } from "@/server/env";
 import { describe, expect, it } from "vitest";
 import { normalizePhoneE164 } from "@/lib/phone";
 import { parseBRLToCents, formatBRL } from "@/lib/money";
@@ -50,5 +51,41 @@ describe("fuso horário", () => {
     const r = dayRangeUtc("2026-12-15", "America/Sao_Paulo");
     expect(r.start.toISOString()).toBe("2026-12-15T03:00:00.000Z");
     expect(r.end.toISOString()).toBe("2026-12-16T03:00:00.000Z");
+  });
+});
+
+describe("appBaseUrl", () => {
+  const keys = ["BETTER_AUTH_URL", "VERCEL_ENV", "VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL"] as const;
+  function withEnv(vars: Partial<Record<(typeof keys)[number], string>>, fn: () => void) {
+    const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+    for (const k of keys) delete process.env[k];
+    Object.assign(process.env, vars);
+    try {
+      fn();
+    } finally {
+      for (const k of keys) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+    }
+  }
+
+  it("prefere BETTER_AUTH_URL e remove a barra final", () => {
+    withEnv({ BETTER_AUTH_URL: "https://app.exemplo/", VERCEL_URL: "x.vercel.app" }, () => {
+      expect(appBaseUrl()).toBe("https://app.exemplo");
+    });
+  });
+
+  it("na Vercel usa o domínio de produção em produção e a URL do deploy em prévias", () => {
+    withEnv({ VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "lj.vercel.app", VERCEL_URL: "lj-abc.vercel.app" }, () => {
+      expect(appBaseUrl()).toBe("https://lj.vercel.app");
+    });
+    withEnv({ VERCEL_ENV: "preview", VERCEL_PROJECT_PRODUCTION_URL: "lj.vercel.app", VERCEL_URL: "lj-abc.vercel.app" }, () => {
+      expect(appBaseUrl()).toBe("https://lj-abc.vercel.app");
+    });
+  });
+
+  it("cai para localhost sem configuração", () => {
+    withEnv({}, () => expect(appBaseUrl()).toBe("http://localhost:3000"));
   });
 });

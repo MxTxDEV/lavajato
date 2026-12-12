@@ -9,7 +9,7 @@ const globalForDb = globalThis as unknown as { __lavajatoPool?: Pool; __lavajato
 function createPool() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL não configurado");
-  return new Pool({ connectionString: url, max: Number(process.env.DATABASE_POOL_MAX ?? 10) });
+  return new Pool({ connectionString: url, max: Number(process.env.DATABASE_POOL_MAX ?? (process.env.VERCEL ? 3 : 10)) });
 }
 
 export function getPool(): Pool {

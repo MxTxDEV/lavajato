@@ -6,11 +6,12 @@ import { AppError, conflict, invalid, notFound } from "../errors";
 import { audit } from "../audit";
 import { getAuth } from "../auth/auth";
 import type { Role } from "../context";
+import { appBaseUrl } from "../env";
 
 export const INVITE_TTL_DAYS = 7;
 
 export function inviteUrl(token: string) {
-  const base = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+  const base = appBaseUrl();
   return `${base.replace(/\/$/, "")}/convite/${token}`;
 }
 
