@@ -14,7 +14,7 @@ export default async function TenantLayout({ children }: { children: React.React
     <>
     {support && (
       <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-100 px-4 py-2 text-center text-sm font-medium text-amber-900 ring-1 ring-amber-300">
-        <span>Modo suporte: você está dentro de {ctx.companyName} como Super Admin. Tudo o que fizer fica na auditoria.</span>
+        <span>Modo suporte: você está dentro de {ctx.companyName} como Super Admin. Ações sensíveis ficam no histórico interno da plataforma.</span>
         <form action={exitSupportAction}>
           <button className="underline underline-offset-2 hover:no-underline">Voltar ao painel da plataforma</button>
         </form>

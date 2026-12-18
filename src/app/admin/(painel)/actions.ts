@@ -1,9 +1,11 @@
 "use server";
 
+import { AppError } from "@/server/errors";
+
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { COMPANY_COOKIE, SUPPORT_COOKIE, requirePlatformAction } from "@/server/session";
+import { COMPANY_COOKIE, SUPPORT_COOKIE, getSession, requirePlatformAction } from "@/server/session";
 import { usesHttps } from "@/server/env";
 import { startSupportSession } from "@/server/services/support";
 import { createSuperAdmin } from "@/server/services/super-admin";
@@ -105,12 +107,14 @@ export async function activateAction(companyId: string): Promise<ActionResult> {
   }, "Empresa reativada.");
 }
 
-/** Modo suporte: o Super Admin entra no lava-jato com poderes de dono, por 2 horas, com auditoria. */
+/** Modo suporte acompanha a validade do login, sem janela extra de horário. */
 export async function enterSupportAction(companyId: string): Promise<ActionResult> {
   let ok = false;
   const res = await runAction(async () => {
     const ctx = await requirePlatformAction();
-    const s = await startSupportSession(ctx, companyId);
+    const login = await getSession();
+    if (!login) throw new AppError("UNAUTHENTICATED", "Sua sessão expirou. Entre novamente.");
+    const s = await startSupportSession(ctx, companyId, new Date(login.session.expiresAt));
     const jar = await cookies();
     jar.set(SUPPORT_COOKIE, s.id, { httpOnly: true, sameSite: "lax", path: "/", secure: usesHttps(), expires: s.expiresAt });
     jar.delete(COMPANY_COOKIE);

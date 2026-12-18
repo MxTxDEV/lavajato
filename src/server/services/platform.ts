@@ -46,7 +46,7 @@ export type CompanyListItem = {
 };
 
 /** Lista com métricas agregadas. Não expõe dados pessoais de clientes. */
-export async function listCompanies(_ctx: PlatformContext, search?: string): Promise<CompanyListItem[]> {
+export async function listCompanies(_ctx: PlatformContext, search?: string, status?: CompanyListItem["status"]): Promise<CompanyListItem[]> {
   const q = search?.trim();
   const since = new Date(Date.now() - 30 * 86400_000);
   const rows = await db
@@ -63,7 +63,7 @@ export async function listCompanies(_ctx: PlatformContext, search?: string): Pro
       pendingInvites: sql<number>`(select count(*)::int from ${invitations} i where i.company_id = ${companies}.id and i.accepted_at is null and i.revoked_at is null and i.expires_at > now())`,
     })
     .from(companies)
-    .where(q ? or(ilike(companies.name, `%${q}%`), ilike(companies.slug, `%${q}%`)) : undefined)
+    .where(and(q ? or(ilike(companies.name, `%${q}%`), ilike(companies.slug, `%${q}%`)) : undefined, status ? eq(companies.status, status) : undefined))
     .orderBy(desc(companies.createdAt))
     .limit(200);
   return rows.map((r) => ({ ...r, lastActivityAt: r.lastActivityAt ? new Date(r.lastActivityAt) : null }));

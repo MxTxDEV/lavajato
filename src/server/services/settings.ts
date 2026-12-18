@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "../db";
 import { businessHours, companies, scheduleBlocks } from "../db/schema";
 import { assertOwner, type TenantContext } from "../context";
-import { audit } from "../audit";
+import { auditTenant } from "../audit";
 import { invalid, notFound } from "../errors";
 import { hhmmToMinutes, isValidTimeZone, zonedDateTimeToUtc } from "@/lib/time";
 
@@ -45,11 +45,7 @@ export async function updateCompanyProfile(ctx: TenantContext, raw: z.input<type
         updatedAt: new Date(),
       })
       .where(eq(companies.id, ctx.companyId));
-    await audit(tx, {
-      scope: "tenant",
-      action: "settings.profile",
-      actorUserId: ctx.userId,
-      companyId: ctx.companyId,
+    await auditTenant(tx, ctx, { action: "settings.profile",
       metadata: { capacity: input.capacity, timezone: input.timezone },
     });
   });
@@ -76,7 +72,7 @@ export async function updateBusinessHours(ctx: TenantContext, rows: HoursInput) 
           set: { isOpen: r.isOpen, openMinute: r.openMinute, closeMinute: r.closeMinute },
         });
     }
-    await audit(tx, { scope: "tenant", action: "settings.hours", actorUserId: ctx.userId, companyId: ctx.companyId });
+    await auditTenant(tx, ctx, { action: "settings.hours" });
   });
 }
 

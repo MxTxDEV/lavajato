@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "../db";
 import { appointments, customers, payments, user, vehicles } from "../db/schema";
 import { assertCash, type TenantContext } from "../context";
-import { audit } from "../audit";
+import { auditTenant } from "../audit";
 import { AppError, conflict, invalid, isUniqueViolation, notFound } from "../errors";
 import { addDaysToKey, dayRangeUtc, localDateKey } from "@/lib/time";
 
@@ -65,11 +65,7 @@ export async function recordPayment(ctx: TenantContext, appointmentId: string, r
           idempotencyKey: input.idempotencyKey,
         })
         .returning();
-      await audit(tx, {
-        scope: "tenant",
-        action: "payment.recorded",
-        actorUserId: ctx.userId,
-        companyId: ctx.companyId,
+      await auditTenant(tx, ctx, { action: "payment.recorded",
         targetType: "payment",
         targetId: p.id,
         metadata: { appointmentId: a.id, amountCents: p.amountCents, method: p.method },
@@ -139,11 +135,7 @@ export async function refundPayment(ctx: TenantContext, paymentId: string, raw: 
           idempotencyKey: input.idempotencyKey,
         })
         .returning();
-      await audit(tx, {
-        scope: "tenant",
-        action: "payment.refunded",
-        actorUserId: ctx.userId,
-        companyId: ctx.companyId,
+      await auditTenant(tx, ctx, { action: "payment.refunded",
         targetType: "payment",
         targetId: orig.id,
         metadata: { refundId: refund.id, amountCents: input.amountCents, reason: input.reason },

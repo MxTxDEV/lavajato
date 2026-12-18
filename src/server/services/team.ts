@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "../db";
 import { invitations, memberships, session, user } from "../db/schema";
 import { assertOwner, type TenantContext } from "../context";
-import { audit } from "../audit";
+import { auditTenant } from "../audit";
 import { conflict, forbidden, invalid, notFound } from "../errors";
 import { createInvitationRecord, findInvitationOrThrow } from "./invitations";
 
@@ -58,11 +58,7 @@ export async function inviteAttendant(ctx: TenantContext, raw: { email: string; 
       canCash: raw.canCash,
       createdByUserId: ctx.userId,
     });
-    await audit(tx, {
-      scope: "tenant",
-      action: "team.invited",
-      actorUserId: ctx.userId,
-      companyId: ctx.companyId,
+    await auditTenant(tx, ctx, { action: "team.invited",
       targetType: "invitation",
       targetId: res.invitation.id,
       metadata: { email: email.data, canCash: raw.canCash },
@@ -77,11 +73,7 @@ export async function revokeTeamInvitation(ctx: TenantContext, invitationId: str
     const inv = await findInvitationOrThrow(tx, ctx.companyId, invitationId);
     if (inv.acceptedAt) throw conflict("Convite já aceito.");
     await tx.update(invitations).set({ revokedAt: new Date() }).where(eq(invitations.id, inv.id));
-    await audit(tx, {
-      scope: "tenant",
-      action: "team.invitation_revoked",
-      actorUserId: ctx.userId,
-      companyId: ctx.companyId,
+    await auditTenant(tx, ctx, { action: "team.invitation_revoked",
       targetType: "invitation",
       targetId: inv.id,
     });
@@ -103,11 +95,7 @@ export async function setMemberCash(ctx: TenantContext, membershipId: string, ca
   if (m.role === "owner") throw invalid("O dono sempre tem acesso ao caixa.");
   await db.transaction(async (tx) => {
     await tx.update(memberships).set({ canCash }).where(eq(memberships.id, m.id));
-    await audit(tx, {
-      scope: "tenant",
-      action: "team.cash_permission",
-      actorUserId: ctx.userId,
-      companyId: ctx.companyId,
+    await auditTenant(tx, ctx, { action: "team.cash_permission",
       targetType: "membership",
       targetId: m.id,
       metadata: { canCash },
@@ -128,11 +116,7 @@ export async function removeMember(ctx: TenantContext, membershipId: string) {
       .from(memberships)
       .where(and(eq(memberships.userId, m.userId), eq(memberships.active, true)));
     if (others.length === 0) await tx.delete(session).where(eq(session.userId, m.userId));
-    await audit(tx, {
-      scope: "tenant",
-      action: "team.removed",
-      actorUserId: ctx.userId,
-      companyId: ctx.companyId,
+    await auditTenant(tx, ctx, { action: "team.removed",
       targetType: "membership",
       targetId: m.id,
     });

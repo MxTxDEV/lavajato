@@ -18,7 +18,7 @@ import {
 } from "../db/schema";
 import type { TenantContext } from "../context";
 import { AppError, conflict, invalid, isUniqueViolation, notFound } from "../errors";
-import { audit } from "../audit";
+import { auditTenant } from "../audit";
 import {
   onAppointmentArrived,
   onAppointmentCancelled,
@@ -577,11 +577,7 @@ export async function auditAppointmentNote(ctx: TenantContext, id: string, notes
     .where(and(eq(appointments.id, id), eq(appointments.companyId, ctx.companyId)))
     .returning();
   if (!a) throw notFound();
-  await audit(db, {
-    scope: "tenant",
-    action: "appointment.notes",
-    actorUserId: ctx.userId,
-    companyId: ctx.companyId,
+  await auditTenant(db, ctx, { action: "appointment.notes",
     targetType: "appointment",
     targetId: id,
   });

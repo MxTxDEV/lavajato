@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db, type DbOrTx } from "../db";
 import { appointmentItems, appointments, consents, customers, vehicles } from "../db/schema";
 import type { TenantContext } from "../context";
-import { audit } from "../audit";
+import { auditTenant } from "../audit";
 import { conflict, invalid, isUniqueViolation, notFound } from "../errors";
 import { normalizePhoneE164 } from "@/lib/phone";
 
@@ -226,11 +226,7 @@ export async function setConsent(
       source: source.slice(0, 200),
       recordedByUserId: ctx.userId,
     });
-    await audit(tx, {
-      scope: "tenant",
-      action: status === "granted" ? "consent.granted" : "consent.revoked",
-      actorUserId: ctx.userId,
-      companyId: ctx.companyId,
+    await auditTenant(tx, ctx, { action: status === "granted" ? "consent.granted" : "consent.revoked",
       targetType: "customer",
       targetId: customerId,
       metadata: { source },

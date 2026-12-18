@@ -104,7 +104,7 @@ export default async function CompanyAdmin({ params }: { params: Promise<{ id: s
               <h2 className="mb-2 font-semibold">Entrar no lava-jato</h2>
               <ActionForm action={enterSupportAction.bind(null, company.id)}>
                 <p className="mb-3 text-sm text-slate-600">
-                  Abre o painel deste lava-jato com poderes de dono, por até 2 horas, para conferir se está tudo funcionando. A entrada, a saída e o que você fizer lá ficam na auditoria.
+                  Abre o painel com poderes de dono, sem limite adicional de horário. A entrada, a saída e as ações sensíveis ficam na auditoria interna da plataforma.
                 </p>
                 <SubmitButton pendingText="Entrando…">Entrar como Super Admin</SubmitButton>
               </ActionForm>

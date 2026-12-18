@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "../db";
 import { services } from "../db/schema";
 import { assertOwner, type TenantContext } from "../context";
-import { audit } from "../audit";
+import { auditTenant } from "../audit";
 import { notFound } from "../errors";
 
 export const serviceSchema = z.object({
@@ -31,11 +31,7 @@ export async function createService(ctx: TenantContext, raw: z.input<typeof serv
   assertOwner(ctx);
   const input = serviceSchema.parse(raw);
   const [s] = await db.insert(services).values({ ...input, companyId: ctx.companyId }).returning();
-  await audit(db, {
-    scope: "tenant",
-    action: "service.created",
-    actorUserId: ctx.userId,
-    companyId: ctx.companyId,
+  await auditTenant(db, ctx, { action: "service.created",
     targetType: "service",
     targetId: s.id,
   });
@@ -52,11 +48,7 @@ export async function updateService(ctx: TenantContext, id: string, raw: z.input
     .where(and(eq(services.id, id), eq(services.companyId, ctx.companyId)))
     .returning();
   if (!s) throw notFound("Serviço não encontrado.");
-  await audit(db, {
-    scope: "tenant",
-    action: "service.updated",
-    actorUserId: ctx.userId,
-    companyId: ctx.companyId,
+  await auditTenant(db, ctx, { action: "service.updated",
     targetType: "service",
     targetId: s.id,
   });

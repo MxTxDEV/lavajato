@@ -12,7 +12,7 @@ import {
   whatsappConfigs,
 } from "../db/schema";
 import { assertOwner, type TenantContext } from "../context";
-import { audit } from "../audit";
+import { auditTenant } from "../audit";
 import { conflict, invalid, isUniqueViolation, notFound } from "../errors";
 import { decryptSecret, encryptSecret, hasEncryptionKey } from "../crypto";
 import { getProvider, providerMode } from "../whatsapp";
@@ -160,11 +160,7 @@ export async function saveCredentials(ctx: TenantContext, raw: z.input<typeof cr
             updatedAt: new Date(),
           },
         });
-      await audit(tx, {
-        scope: "tenant",
-        action: "whatsapp.credentials_saved",
-        actorUserId: ctx.userId,
-        companyId: ctx.companyId,
+      await auditTenant(tx, ctx, { action: "whatsapp.credentials_saved",
         metadata: { phoneNumberId: input.phoneNumberId, tokenChanged: !!input.accessToken },
       });
     });
@@ -206,11 +202,7 @@ export async function verifyConnection(ctx: TenantContext) {
       updatedAt: new Date(),
     })
     .where(eq(whatsappConfigs.companyId, ctx.companyId));
-  await audit(db, {
-    scope: "tenant",
-    action: "whatsapp.connected",
-    actorUserId: ctx.userId,
-    companyId: ctx.companyId,
+  await auditTenant(db, ctx, { action: "whatsapp.connected",
     metadata: { provider: provider.name },
   });
   const sync = await syncTemplates(ctx);
@@ -276,7 +268,7 @@ export async function disconnectWhatsApp(ctx: TenantContext) {
       .update(messageJobs)
       .set({ status: "cancelled", reason: "WhatsApp desconectado", updatedAt: new Date() })
       .where(and(eq(messageJobs.companyId, ctx.companyId), eq(messageJobs.status, "scheduled")));
-    await audit(tx, { scope: "tenant", action: "whatsapp.disconnected", actorUserId: ctx.userId, companyId: ctx.companyId });
+    await auditTenant(tx, ctx, { action: "whatsapp.disconnected" });
   });
 }
 
@@ -345,11 +337,7 @@ export async function saveAutomation(ctx: TenantContext, event: MessageEvent, ra
           and(eq(messageJobs.companyId, ctx.companyId), eq(messageJobs.event, event), eq(messageJobs.status, "scheduled")),
         );
     }
-    await audit(tx, {
-      scope: "tenant",
-      action: "whatsapp.automation",
-      actorUserId: ctx.userId,
-      companyId: ctx.companyId,
+    await auditTenant(tx, ctx, { action: "whatsapp.automation",
       metadata: { event, enabled: input.enabled, template: input.templateName },
     });
   });
@@ -431,11 +419,7 @@ export async function retryJob(ctx: TenantContext, jobId: string, confirmUnknown
       .set({ status: "scheduled", attempts: 0, scheduledFor: new Date(), reason: "Reenvio manual", updatedAt: new Date() })
       .where(eq(messageJobs.id, job.id))
       .returning();
-    await audit(tx, {
-      scope: "tenant",
-      action: "whatsapp.job_retry",
-      actorUserId: ctx.userId,
-      companyId: ctx.companyId,
+    await auditTenant(tx, ctx, { action: "whatsapp.job_retry",
       targetType: "message_job",
       targetId: job.id,
       metadata: { previousStatus: job.status },

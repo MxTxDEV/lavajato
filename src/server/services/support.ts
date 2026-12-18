@@ -6,13 +6,13 @@ import { AppError, forbidden } from "../errors";
 import { superAdminRequiresMfa } from "../env";
 import type { PlatformContext, TenantContext } from "../context";
 
-/** Quanto tempo o Super Admin fica dentro do lava-jato antes de precisar entrar de novo. */
-export const SUPPORT_TTL_MS = 2 * 60 * 60 * 1000;
-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Abre o modo suporte: o Super Admin passa a operar o lava-jato com poderes de dono. */
-export async function startSupportSession(ctx: PlatformContext, companyId: string) {
+export async function startSupportSession(ctx: PlatformContext, companyId: string, expiresAt: Date) {
+  if (!Number.isFinite(expiresAt.getTime()) || expiresAt <= new Date()) {
+    throw new AppError("UNAUTHENTICATED", "Sua sessão expirou. Entre novamente.");
+  }
   if (!UUID_RE.test(companyId)) throw new AppError("NOT_FOUND", "Lava-jato não encontrado.");
   return db.transaction(async (tx) => {
     const [c] = await tx.select({ id: companies.id, status: companies.status }).from(companies).where(eq(companies.id, companyId));
@@ -25,7 +25,7 @@ export async function startSupportSession(ctx: PlatformContext, companyId: strin
       .where(and(eq(supportSessions.superAdminUserId, ctx.userId), isNull(supportSessions.endedAt)));
     const [s] = await tx
       .insert(supportSessions)
-      .values({ superAdminUserId: ctx.userId, companyId, expiresAt: new Date(Date.now() + SUPPORT_TTL_MS) })
+      .values({ superAdminUserId: ctx.userId, companyId, expiresAt })
       .returning({ id: supportSessions.id, expiresAt: supportSessions.expiresAt });
     await audit(tx, {
       scope: "platform",
