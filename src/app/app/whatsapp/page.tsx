@@ -17,6 +17,8 @@ import {
 } from "@/app/app/actions";
 import { DELIVERY_STATUS_LABEL, EVENT_LABEL, JOB_STATUS_LABEL, type MessageEvent } from "@/lib/labels";
 import { fmtDateTime } from "@/lib/time";
+import { embeddedSignupConfiguration } from "@/server/whatsapp/embedded-signup";
+import { EmbeddedSignup } from "./embedded-signup";
 import { TemplateEditor } from "./template-editor";
 import { AutomationForm } from "./automation-form";
 
@@ -37,10 +39,23 @@ export default async function WhatsAppPage() {
   const status = STATUS_TEXT[cfg?.status ?? "not_configured"];
   const approved = settings.templates.filter((t) => t.status === "APPROVED");
   const connected = cfg?.status === "connected";
+  const signup = ctx.supportSessionId ? null : embeddedSignupConfiguration();
 
   return (
     <>
       <PageHeader title="WhatsApp" subtitle="Manual funciona sempre. Automático é opcional e usa a API oficial da Meta." />
+
+      <Section title="Conectar WhatsApp Business" id="conexao">
+        <Card>
+          {ctx.supportSessionId
+            ? <Notice tone="info">A autorização precisa ser feita pelo titular no WhatsApp Business.</Notice>
+            : cfg?.hasToken
+              ? <p className="text-sm text-slate-600">Este lava-jato já tem uma configuração. Para trocar de número, desconecte na seção Integração automática.</p>
+              : signup
+                ? <EmbeddedSignup {...signup} companyId={ctx.companyId} />
+                : <Notice tone="info">A conexão oficial ainda não está habilitada neste servidor. O WhatsApp manual funciona normalmente.</Notice>}
+        </Card>
+      </Section>
 
       <Section title="Mensagens manuais (Abrir WhatsApp)" id="manual">
         <p className="mb-3 text-sm text-slate-600">
