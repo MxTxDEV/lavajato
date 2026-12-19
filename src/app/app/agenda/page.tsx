@@ -108,7 +108,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         <p className="mt-2 text-sm text-slate-600">Pedidos não reservam vaga. Crie o agendamento para confirmar o horário e depois arquive o pedido.</p>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">{pending.map(r=><li className="rounded-xl border border-slate-200 p-3" key={r.id}>
           <p className="font-semibold">{r.name} · {r.service}</p><p className="text-sm text-slate-600">{fmtDateTime(r.startsAt,ctx.timezone)} · {r.phone}</p>
-          <div className="mt-2 flex flex-wrap gap-2"><Link href={`/app/atendimentos/novo?modo=agenda&dia=${localDateKey(r.startsAt,ctx.timezone)}`} className={buttonClass("secondary","sm")}>Criar agendamento</Link>
+          <div className="mt-2 flex flex-wrap gap-2"><Link href={`/app/atendimentos/novo?modo=agenda&pedido=${r.id}`} className={buttonClass("secondary","sm")}>Criar agendamento</Link>
             <ActionForm action={archiveBookingRequestAction.bind(null,r.id)}><SubmitButton variant="secondary">Arquivar</SubmitButton></ActionForm></div>
         </li>)}</ul>
       </details>}

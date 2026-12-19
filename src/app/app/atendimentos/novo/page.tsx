@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireTenantPage } from "@/server/session";
 import { getCustomer, searchCustomers } from "@/server/services/customers";
+import { getPendingBookingRequest } from "@/server/services/public-booking";
 import { listServices } from "@/server/services/catalog";
+import { notFound } from "@/server/errors";
 import { orNotFound } from "@/server/page-helpers";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -10,18 +12,20 @@ import { VehicleFields } from "@/components/customer-form-fields";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui";
 import { addVehicleAction } from "@/app/app/actions";
 import { formatPhoneBR } from "@/lib/phone";
-import { fmtDateLong, isDateKey, localDateKey } from "@/lib/time";
+import { fmtDateLong, fmtTime, isDateKey, localDateKey } from "@/lib/time";
 import { AppointmentForm } from "./appointment-form";
 
 export const metadata: Metadata = { title: "Novo atendimento" };
 
-export default async function NewAppointment({ searchParams }: { searchParams: Promise<{ cliente?: string; q?: string; dia?: string; modo?: string }> }) {
+export default async function NewAppointment({ searchParams }: { searchParams: Promise<{ cliente?: string; q?: string; dia?: string; modo?: string; pedido?: string }> }) {
   const ctx = await requireTenantPage();
   const sp = await searchParams;
   const today = localDateKey(new Date(), ctx.timezone);
-  const day = isDateKey(sp.dia) && sp.dia >= today ? sp.dia : today;
+  const request = sp.pedido ? await orNotFound(getPendingBookingRequest(ctx,sp.pedido).then(r=>{ if (!r) throw notFound(); return r; })) : undefined;
+  const requestedDay = request && localDateKey(request.startsAt,ctx.timezone);
+  const day = requestedDay && requestedDay >= today ? requestedDay : isDateKey(sp.dia) && sp.dia >= today ? sp.dia : today;
 
-  const booked = sp.modo === "agenda" || day !== today;
+  const booked = !!request || sp.modo === "agenda" || day !== today;
   const mode = booked ? "&modo=agenda" : "";
 
   const serviceOptions = (rows: Awaited<ReturnType<typeof listServices>>) => rows.map((s) => ({
@@ -113,7 +117,8 @@ export default async function NewAppointment({ searchParams }: { searchParams: P
           )}
         </div>
       )}
-      <AppointmentForm quickPhone={looksLikePhone ? q : undefined}
+      <AppointmentForm key={sp.pedido} quickName={request?.name} quickPhone={request?.phone ?? (looksLikePhone ? q : undefined)}
+        initialServiceId={request?.serviceId} initialTime={request && requestedDay === day ? fmtTime(request.startsAt,ctx.timezone) : undefined}
         vehicles={[]} services={serviceOptions(services)} defaultDate={day} today={today}
         startScheduled={booked} canManageServices={ctx.role === "owner"} />
     </>

@@ -19,6 +19,9 @@ type Vehicle = { id: string; model: string; plate: string | null; size: VehicleS
 export function AppointmentForm({
   customerId,
   quickPhone,
+  quickName,
+  initialServiceId,
+  initialTime,
   vehicles,
   services,
   defaultDate,
@@ -28,6 +31,9 @@ export function AppointmentForm({
 }: {
   customerId?: string;
   quickPhone?: string;
+  quickName?: string;
+  initialServiceId?: string;
+  initialTime?: string;
   vehicles: Vehicle[];
   services: Service[];
   defaultDate: string;
@@ -36,7 +42,7 @@ export function AppointmentForm({
   canManageServices: boolean;
 }) {
   const quick = !customerId;
-  const [name, setName] = useState("");
+  const [name, setName] = useState(quickName ?? "");
   const [phone, setPhone] = useState(quickPhone ?? "");
   const [address, setAddress] = useState("");
   const [model, setModel] = useState("");
@@ -45,10 +51,10 @@ export function AppointmentForm({
   const [state, formAction, pending] = useActionState(createAppointmentAction, null);
   const [key] = useState(() => crypto.randomUUID());
   const [vehicleId, setVehicleId] = useState(vehicles[0]?.id ?? "");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(initialServiceId && services.some(s=>s.id===initialServiceId) ? [initialServiceId] : []);
   const [mode, setMode] = useState<"schedule" | "walkin">(startScheduled ? "schedule" : "walkin");
   const [date, setDate] = useState(defaultDate);
-  const [time, setTime] = useState("");
+  const [time, setTime] = useState(initialTime ?? "");
   const [slotResult, setSlotResult] = useState<{ key: string; times: string[]; failed?: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
 

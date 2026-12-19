@@ -6,6 +6,7 @@ import { companies, services, scheduleBlocks, publicBookingRequests } from "../d
 import { assertOwner, type TenantContext } from "../context";
 import { auditTenant } from "../audit";
 import { addDaysToKey, dayRangeUtc, isDateKey, localDateKey, zonedDateTimeToUtc } from "@/lib/time";
+import { normalizePhoneE164 } from "@/lib/phone";
 import { blockLabel } from "@/lib/agenda-blocks";
 import { AppError, invalid, notFound } from "../errors";
 import { assertSlotAvailable, availableSlots, lockCompany } from "./appointments";
@@ -37,7 +38,11 @@ export async function getPublicBooking(slug: string, date?: string, serviceId?: 
   return { name: company.name, timezone: company.timezone, catalog, today, last: addDaysToKey(today, 30), day, service, slots, labels: [...new Set(blocks.map(b => blockLabel(b.kind)))] };
 }
 const request = z.object({ date: z.string().refine(isDateKey), time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/), serviceId: z.string().uuid(),
-  name: z.string().trim().min(2).max(100), phone: z.string().trim().max(30).transform(v=>v.replace(/\D/g,"")).refine(v=>/^\d{10,13}$/.test(v), "Informe o telefone com DDD.") });
+  name: z.string().trim().min(2).max(100), phone: z.string().trim().max(30).transform((v,ctx)=>{
+    const normalized=normalizePhoneE164(v);
+    if (!normalized) {ctx.addIssue({code:"custom",message:"Informe um telefone válido com DDD."});return z.NEVER;}
+    return normalized;
+  }) });
 export async function submitPublicBooking(slug: string, raw: z.input<typeof request>) {
   const input = request.parse(raw);
   const ref = await publicCompany(slug);
@@ -82,4 +87,11 @@ export async function archiveBookingRequest(ctx: TenantContext, id: string) {
     if (!r) throw notFound();
     await auditTenant(tx,ctx,{action:"agenda.request.archive",targetType:"public_booking_request",targetId:r.id});
   });
+}
+
+export async function getPendingBookingRequest(ctx: TenantContext,id:string) {
+  if (!z.string().uuid().safeParse(id).success) return undefined;
+  const [request]=await db.select({name:publicBookingRequests.name,phone:publicBookingRequests.phone,startsAt:publicBookingRequests.startsAt,serviceId:publicBookingRequests.serviceId})
+    .from(publicBookingRequests).where(and(eq(publicBookingRequests.id,id),eq(publicBookingRequests.companyId,ctx.companyId),eq(publicBookingRequests.handled,false)));
+  return request;
 }
