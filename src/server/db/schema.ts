@@ -266,6 +266,7 @@ export const customers = pgTable(
     /** Telefone em E.164 (+5511999998888). Único por empresa. */
     phoneE164: text("phone_e164").notNull(),
     notes: text("notes"),
+    address: text("address"),
     /** Última mensagem recebida do cliente (janela de atendimento de 24h). */
     lastInboundAt: ts("last_inbound_at"),
     createdAt: ts("created_at").notNull().defaultNow(),

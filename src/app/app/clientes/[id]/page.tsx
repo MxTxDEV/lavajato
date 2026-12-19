@@ -127,6 +127,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             <Field label="WhatsApp" htmlFor="phone">
               <input id="phone" name="phone" type="tel" className="input" defaultValue={formatPhoneBR(customer.phoneE164)} required />
             </Field>
+            <Field label="Endereço (opcional)" htmlFor="address">
+              <input id="address" name="address" className="input" maxLength={250} defaultValue={customer.address ?? ""} />
+            </Field>
             <Field label="Observações" htmlFor="notes">
               <textarea id="notes" name="notes" className="input" rows={2} defaultValue={customer.notes ?? ""} />
             </Field>

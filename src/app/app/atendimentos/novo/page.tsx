@@ -6,9 +6,9 @@ import { listServices } from "@/server/services/catalog";
 import { orNotFound } from "@/server/page-helpers";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { NewCustomerFields, VehicleFields } from "@/components/customer-form-fields";
+import { VehicleFields } from "@/components/customer-form-fields";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui";
-import { addVehicleAction, createCustomerAction } from "@/app/app/actions";
+import { addVehicleAction } from "@/app/app/actions";
 import { formatPhoneBR } from "@/lib/phone";
 import { fmtDateLong, isDateKey, localDateKey } from "@/lib/time";
 import { AppointmentForm } from "./appointment-form";
@@ -23,6 +23,11 @@ export default async function NewAppointment({ searchParams }: { searchParams: P
 
   const booked = sp.modo === "agenda" || day !== today;
   const mode = booked ? "&modo=agenda" : "";
+
+  const serviceOptions = (rows: Awaited<ReturnType<typeof listServices>>) => rows.map((s) => ({
+    id: s.id, name: s.name, kind: s.kind, durationMinutes: s.durationMinutes,
+    prices: { small: s.priceSmallCents, medium: s.priceMediumCents, large: s.priceLargeCents },
+  }));
 
   if (sp.cliente) {
     const [{ customer, vehicles }, services] = await Promise.all([orNotFound(getCustomer(ctx, sp.cliente)), listServices(ctx)]);
@@ -52,13 +57,7 @@ export default async function NewAppointment({ searchParams }: { searchParams: P
             <AppointmentForm
               customerId={customer.id}
               vehicles={vehicles.map((v) => ({ id: v.id, model: v.model, plate: v.plate, size: v.size }))}
-              services={services.map((s) => ({
-                id: s.id,
-                name: s.name,
-                kind: s.kind,
-                durationMinutes: s.durationMinutes,
-                prices: { small: s.priceSmallCents, medium: s.priceMediumCents, large: s.priceLargeCents },
-              }))}
+              services={serviceOptions(services)}
               defaultDate={day}
               today={today}
               startScheduled={booked}
@@ -80,18 +79,18 @@ export default async function NewAppointment({ searchParams }: { searchParams: P
   }
 
   const q = sp.q?.trim();
-  const results = q ? await searchCustomers(ctx, q) : [];
+  const [results, services] = await Promise.all([q ? searchCustomers(ctx,q) : Promise.resolve([]), listServices(ctx)]);
   const looksLikePhone = q && q.replace(/\D/g, "").length >= 8;
   return (
     <>
-      <PageHeader title="Novo atendimento" subtitle={`1 de 2 · Escolha o cliente${booked ? ` para ${fmtDateLong(day,ctx.timezone)}` : " ou cadastre um novo"}.`} />
+      <PageHeader title="Novo atendimento" subtitle={booked ? `Agendamento para ${fmtDateLong(day,ctx.timezone)}. Busque um cliente ou preencha o cadastro rápido abaixo.` : "Busque um cliente existente ou preencha nome e telefone no próprio atendimento."} />
       <form role="search" className="mb-4 flex gap-2">
         <input type="hidden" name="dia" value={day} />
         {booked && <input type="hidden" name="modo" value="agenda" />}
         <label htmlFor="q" className="sr-only">
           Buscar cliente
         </label>
-        <input id="q" name="q" defaultValue={q} placeholder="Nome, WhatsApp ou placa" className="input" autoFocus />
+        <input id="q" name="q" defaultValue={q} placeholder="Nome, WhatsApp ou placa" className="input" />
         <button className={buttonClass("primary", "md")}>Buscar</button>
       </form>
       {q && (
@@ -114,16 +113,9 @@ export default async function NewAppointment({ searchParams }: { searchParams: P
           )}
         </div>
       )}
-      <Card>
-        <h2 className="mb-3 font-semibold">Cliente novo</h2>
-        <ActionForm action={createCustomerAction}>
-          <input type="hidden" name="next" value="atendimento" />
-          <input type="hidden" name="dia" value={day} />
-          {booked && <input type="hidden" name="modo" value="agenda" />}
-          <NewCustomerFields phone={looksLikePhone ? q : undefined} />
-          <SubmitButton full>Continuar</SubmitButton>
-        </ActionForm>
-      </Card>
+      <AppointmentForm quickPhone={looksLikePhone ? q : undefined}
+        vehicles={[]} services={serviceOptions(services)} defaultDate={day} today={today}
+        startScheduled={booked} canManageServices={ctx.role === "owner"} />
     </>
   );
 }

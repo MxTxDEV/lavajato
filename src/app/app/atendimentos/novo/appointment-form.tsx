@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { createAppointmentAction, slotsAction } from "@/app/app/actions";
 import { Button, cx } from "@/components/ui";
@@ -17,6 +18,7 @@ type Vehicle = { id: string; model: string; plate: string | null; size: VehicleS
 
 export function AppointmentForm({
   customerId,
+  quickPhone,
   vehicles,
   services,
   defaultDate,
@@ -24,7 +26,8 @@ export function AppointmentForm({
   startScheduled,
   canManageServices,
 }: {
-  customerId: string;
+  customerId?: string;
+  quickPhone?: string;
   vehicles: Vehicle[];
   services: Service[];
   defaultDate: string;
@@ -32,6 +35,13 @@ export function AppointmentForm({
   startScheduled: boolean;
   canManageServices: boolean;
 }) {
+  const quick = !customerId;
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState(quickPhone ?? "");
+  const [address, setAddress] = useState("");
+  const [model, setModel] = useState("");
+  const [size, setSize] = useState<VehicleSize>("medium");
+  const [consent, setConsent] = useState(false);
   const [state, formAction, pending] = useActionState(createAppointmentAction, null);
   const [key] = useState(() => crypto.randomUUID());
   const [vehicleId, setVehicleId] = useState(vehicles[0]?.id ?? "");
@@ -43,8 +53,9 @@ export function AppointmentForm({
   const [attempt, setAttempt] = useState(0);
 
   const vehicle = vehicles.find((v) => v.id === vehicleId);
+  const pricingSize = quick ? size : vehicle?.size;
   const chosen = services.filter((s) => selected.includes(s.id));
-  const total = vehicle ? chosen.reduce((a, s) => a + s.prices[vehicle.size], 0) : 0;
+  const total = pricingSize ? chosen.reduce((a, s) => a + s.prices[pricingSize], 0) : 0;
   const duration = Math.max(15, chosen.reduce((a, s) => a + s.durationMinutes, 0));
   const hasMain = chosen.some((s) => s.kind === "main");
 
@@ -92,39 +103,54 @@ export function AppointmentForm({
           <span className="block text-xs text-slate-500">{s.durationMinutes} min</span>
         </span>
       </span>
-      <span className="font-semibold">{vehicle ? formatBRL(s.prices[vehicle.size]) : "—"}</span>
+      <span className="font-semibold">{pricingSize ? formatBRL(s.prices[pricingSize]) : "—"}</span>
     </label>
   );
 
   return (
     <form action={formAction} className="space-y-6">
-      <p className="rounded-xl border border-sky-100 bg-sky-50 p-3 text-sm font-medium text-sky-900">2 de 2 · Confirme o veículo, os serviços e o horário do atendimento.</p>
       <input type="hidden" name="idempotencyKey" value={key} />
-      <input type="hidden" name="customerId" value={customerId} />
-
-      <fieldset>
-        <legend className="mb-2 font-semibold">1. Veículo</legend>
-        <div className="space-y-2">
-          {vehicles.map((v) => (
-            <label
-              key={v.id}
-              className={cx(
-                "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-3",
-                vehicleId === v.id ? "border-brand-500 bg-brand-50" : "border-slate-200 bg-white",
-              )}
-            >
-              <input type="radio" name="vehicleId" value={v.id} checked={vehicleId === v.id} onChange={() => setVehicleId(v.id)} className="h-5 w-5 accent-brand-600" />
-              <span>
-                <span className="font-medium">{v.model}</span>
-                <span className="block text-xs text-slate-500">
-                  {SIZE_LABEL[v.size]}
-                  {v.plate && ` · ${v.plate}`}
+      {quick ? (
+        <fieldset className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <legend className="px-1 font-semibold">Cliente novo, direto no atendimento</legend>
+          <p className="text-sm text-slate-600">Preencha nome e telefone. O cadastro é criado junto com o atendimento; você pode completar a ficha depois.</p>
+          <input type="hidden" name="clientMode" value="quick" />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1"><span className="label">Nome do cliente</span><input name="quickName" required minLength={2} maxLength={100} className="input" value={name} onChange={(e)=>setName(e.target.value)} /></label>
+            <label className="space-y-1"><span className="label">Telefone ou WhatsApp</span><input name="quickPhone" type="tel" inputMode="tel" required minLength={8} maxLength={30} placeholder="(11) 98888-7777" className="input" value={phone} onChange={(e)=>setPhone(e.target.value)} /></label>
+          </div>
+          <label className="space-y-1"><span className="label">Endereço (opcional)</span><input name="quickAddress" maxLength={250} className="input" value={address} onChange={(e)=>setAddress(e.target.value)} /></label>
+          <label className="space-y-1"><span className="label">Porte usado para calcular o preço</span>
+            <select name="quickVehicleSize" className="input" value={size} onChange={(e)=>setSize(e.target.value as VehicleSize)}>
+              <option value="small">Pequeno</option><option value="medium">Médio</option><option value="large">Grande</option>
+            </select>
+          </label>
+          <p className="text-xs text-slate-500">O preço começa no porte médio. Confira antes de salvar.</p>
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold text-brand-700">Modelo do veículo e autorização de mensagens (opcionais)</summary>
+            <div className="mt-2 space-y-3">
+              <label className="space-y-1"><span className="label">Modelo do veículo</span><input name="quickVehicleModel" maxLength={60} className="input" value={model} onChange={(e)=>setModel(e.target.value)} /></label>
+              <label className="flex gap-2 text-sm"><input type="checkbox" name="quickConsent" className="size-5 shrink-0 accent-brand-600" checked={consent} onChange={(e)=>setConsent(e.target.checked)} /> O cliente autorizou mensagens automáticas neste WhatsApp.</label>
+            </div>
+          </details>
+        </fieldset>
+      ) : (
+        <fieldset>
+          <legend className="mb-2 font-semibold">1. Veículo</legend>
+          <input type="hidden" name="customerId" value={customerId} />
+          <div className="space-y-2">
+            {vehicles.map((v) => (
+              <label key={v.id} className={cx("flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-3",
+                vehicleId === v.id ? "border-brand-500 bg-brand-50" : "border-slate-200 bg-white")}>
+                <input type="radio" name="vehicleId" value={v.id} checked={vehicleId === v.id} onChange={() => setVehicleId(v.id)} className="h-5 w-5 accent-brand-600" />
+                <span><span className="font-medium">{v.model}</span>
+                  <span className="block text-xs text-slate-500">{SIZE_LABEL[v.size]}{v.plate && ` · ${v.plate}`}</span>
                 </span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <fieldset>
         <legend className="mb-2 font-semibold">2. Serviços</legend>
@@ -218,9 +244,12 @@ export function AppointmentForm({
         {state && !state.ok && (
           <p role="alert" className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {state.error}
+            {quick && state.error.includes("Já existe um cliente") && (
+              <>{" "}<Link className="underline" href={`/app/atendimentos/novo?${new URLSearchParams({q:phone,dia:date,modo:mode==="schedule"?"agenda":""})}`}>Procurar este telefone</Link></>
+            )}
           </p>
         )}
-        <Button type="submit" size="lg" full disabled={pending || !hasMain || !vehicleId || (mode === "schedule" && (!validTime || !date || date < today))}>
+        <Button type="submit" size="lg" full disabled={pending || !hasMain || (!quick && !vehicleId) || (mode === "schedule" && (!validTime || !date || date < today))}>
           {pending ? "Salvando…" : mode === "walkin" ? "Registrar chegada" : "Agendar"}
         </Button>
       </div>

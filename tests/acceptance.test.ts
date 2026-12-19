@@ -232,3 +232,30 @@ it("mostra horários de remarcação sem disputar com a própria reserva e isola
   expect((await listWeek(a.ctx, date)).map(x=>x.id)).toContain(appointment.id);
   expect(await listWeek(b.ctx, date)).toEqual([]);
 });
+
+it("cadastra cliente e atendimento juntos, sem duplicar telefone nem deixar cadastro órfão", async () => {
+  const admin = await makeSuperAdmin();
+  const { ctx } = await makeCompanyWithOwner(admin);
+  const other = await makeCompanyWithOwner(admin);
+  const service = await makeService(ctx, "main");
+  const date = futureDate();
+  const first = {
+    quickCustomer: { name: "Cliente rápido", phone: "(11) 98888-9221", address: "Rua Exemplo, 40", vehicleSize: "medium" as const },
+    date, time: "10:00", serviceIds: [service.id], idempotencyKey: idem(),
+  };
+  const { searchCustomers, getCustomer, updateCustomer } = await import("@/server/services/customers");
+  const { appointment } = await createAppointment(ctx, first);
+  const profile = await getCustomer(ctx, appointment.customerId);
+  expect(profile.customer.address).toBe("Rua Exemplo, 40");
+  expect(profile.vehicles[0].model).toBe("Modelo não informado");
+  expect(profile.consent).toBeNull();
+  expect((await createAppointment(ctx, first)).appointment.id).toBe(appointment.id);
+  await expect(createAppointment(ctx, { ...first, time:"14:00", idempotencyKey:idem() })).rejects.toThrow(/Já existe um cliente/);
+  expect(await searchCustomers(other.ctx, "9221")).toEqual([]);
+  await expect(createAppointment(ctx, {
+    ...first, idempotencyKey:idem(), quickCustomer: { ...first.quickCustomer, name:"Cliente sem vaga", phone:"(11) 98888-9222" },
+  })).rejects.toThrow();
+  expect(await searchCustomers(ctx, "9222")).toEqual([]);
+  await updateCustomer(ctx,appointment.customerId,{name:"Cliente atualizado",phone:first.quickCustomer.phone,address:"Rua Nova, 80"});
+  expect((await getCustomer(ctx,appointment.customerId)).customer.address).toBe("Rua Nova, 80");
+});

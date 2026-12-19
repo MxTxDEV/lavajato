@@ -53,9 +53,16 @@ export async function createAppointmentAction(_p: unknown, fd: FormData): Promis
   const res = await runAction(async () => {
     const ctx = await requireTenantAction();
     const walkIn = str(fd, "mode") === "walkin";
+    const quick = str(fd, "clientMode") === "quick";
     const { appointment } = await createAppointment(ctx, {
-      customerId: str(fd, "customerId"),
-      vehicleId: str(fd, "vehicleId"),
+      ...(quick ? { quickCustomer: {
+        name: str(fd, "quickName"),
+        phone: str(fd, "quickPhone"),
+        address: str(fd, "quickAddress"),
+        vehicleSize: str(fd, "quickVehicleSize") as "small" | "medium" | "large",
+        vehicleModel: str(fd, "quickVehicleModel"),
+        consent: fd.get("quickConsent") === "on",
+      } } : { customerId: str(fd, "customerId"), vehicleId: str(fd, "vehicleId") }),
       date: walkIn ? undefined : str(fd, "date"),
       time: walkIn ? undefined : str(fd, "time"),
       serviceIds: fd.getAll("serviceIds").map(String),
@@ -166,7 +173,7 @@ export async function createCustomerAction(_p: unknown, fd: FormData): Promise<A
 export async function updateCustomerAction(id: string, _p: unknown, fd: FormData): Promise<ActionResult> {
   return runAction(async () => {
     const ctx = await requireTenantAction();
-    await updateCustomer(ctx, id, { name: str(fd, "name"), phone: str(fd, "phone"), notes: str(fd, "notes") });
+    await updateCustomer(ctx, id, { name: str(fd, "name"), phone: str(fd, "phone"), notes: str(fd, "notes"), address: str(fd, "address") });
     revalidatePath(`/app/clientes/${id}`);
   }, "Cliente atualizado.");
 }

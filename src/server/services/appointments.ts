@@ -18,6 +18,7 @@ import {
 } from "../db/schema";
 import type { TenantContext } from "../context";
 import { AppError, conflict, invalid, isUniqueViolation, notFound } from "../errors";
+import { createCustomer, customerSchema } from "./customers";
 import { auditTenant } from "../audit";
 import {
   onAppointmentArrived,
@@ -74,8 +75,13 @@ const sizePrice = {
 } as const;
 
 export const createAppointmentSchema = z.object({
-  customerId: z.string().uuid(),
-  vehicleId: z.string().uuid(),
+  customerId: z.string().uuid().optional(),
+  vehicleId: z.string().uuid().optional(),
+  quickCustomer: customerSchema.pick({ name: true, phone: true, address: true }).extend({
+    vehicleSize: z.enum(["small", "medium", "large"]),
+    vehicleModel: z.string().trim().max(60, "Use até 60 caracteres no modelo.").optional(),
+    consent: z.boolean().optional(),
+  }).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").optional(),
   time: z.string().regex(/^\d{1,2}:\d{2}$/, "Horário inválido").optional(),
   serviceIds: z.array(z.string().uuid()).min(1, "Escolha ao menos um serviço"),
@@ -83,7 +89,10 @@ export const createAppointmentSchema = z.object({
   notes: z.string().trim().max(500).optional(),
   walkIn: z.boolean().default(false),
   idempotencyKey: z.string().min(8).max(100),
-});
+}).refine(
+  (i) => i.quickCustomer ? !i.customerId && !i.vehicleId : !!i.customerId && !!i.vehicleId,
+  "Escolha um cliente com veículo ou preencha o cadastro rápido.",
+);
 
 async function lockCompany(tx: Tx, companyId: string) {
   const [c] = await tx.select().from(companies).where(eq(companies.id, companyId)).for("update");
@@ -228,16 +237,25 @@ export async function createAppointment(ctx: TenantContext, raw: z.input<typeof 
         .from(appointments)
         .where(and(eq(appointments.companyId, ctx.companyId), eq(appointments.idempotencyKey, input.idempotencyKey)));
       if (already) return { appt: already, dup: true };
-      const [vehicle] = await tx
-        .select()
-        .from(vehicles)
-        .where(
-          and(
-            eq(vehicles.id, input.vehicleId),
-            eq(vehicles.companyId, ctx.companyId),
-            eq(vehicles.customerId, input.customerId),
-          ),
-        );
+      let customerId: string;
+      let vehicle: typeof vehicles.$inferSelect | undefined;
+      if (input.quickCustomer) {
+        const q = input.quickCustomer;
+        // Mesma transação da reserva: vagas ocupadas ou formulários inválidos não deixam cadastros órfãos.
+        const created = await createCustomer(ctx, {
+          name: q.name, phone: q.phone, address: q.address,
+          vehicle: { model: q.vehicleModel || "Modelo não informado", size: q.vehicleSize },
+          consent: q.consent,
+        }, tx);
+        customerId = created.customer.id;
+        vehicle = created.vehicle;
+      } else {
+        if (!input.customerId || !input.vehicleId) throw invalid("Selecione um cliente e um veículo.");
+        customerId = input.customerId;
+        [vehicle] = await tx.select().from(vehicles).where(and(
+          eq(vehicles.id, input.vehicleId), eq(vehicles.companyId, ctx.companyId), eq(vehicles.customerId, customerId),
+        ));
+      }
       if (!vehicle) throw notFound("Veículo não encontrado para este cliente.");
 
       const { items, total, duration } = await buildItems(
@@ -266,7 +284,7 @@ export async function createAppointment(ctx: TenantContext, raw: z.input<typeof 
         .insert(appointments)
         .values({
           companyId: ctx.companyId,
-          customerId: input.customerId,
+          customerId,
           vehicleId: vehicle.id,
           startsAt,
           endsAt,

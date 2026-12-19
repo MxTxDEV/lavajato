@@ -23,6 +23,7 @@ export const customerSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome").max(100),
   phone: z.string().trim().min(8, "Informe o WhatsApp").max(30),
   notes: z.string().trim().max(500).optional(),
+  address: z.string().trim().max(250, "Use até 250 caracteres no endereço.").optional(),
 });
 
 function phoneOrThrow(phone: string) {
@@ -116,7 +117,7 @@ export async function createCustomer(
   const run = async (tx: DbOrTx) => {
     const [c] = await tx
       .insert(customers)
-      .values({ companyId: ctx.companyId, name: input.name, phoneE164, notes: input.notes || null })
+      .values({ companyId: ctx.companyId, name: input.name, phoneE164, notes: input.notes || null, address: input.address || null })
       .returning();
     let v: typeof vehicles.$inferSelect | undefined;
     if (vehicle) {
@@ -168,7 +169,7 @@ export async function updateCustomer(ctx: TenantContext, id: string, raw: z.inpu
   try {
     const [c] = await db
       .update(customers)
-      .set({ name: input.name, phoneE164, notes: input.notes || null })
+      .set({ name: input.name, phoneE164, notes: input.notes || null, ...(input.address !== undefined ? { address: input.address || null } : {}) })
       .where(and(eq(customers.id, id), eq(customers.companyId, ctx.companyId)))
       .returning();
     if (!c) throw notFound("Cliente não encontrado.");

@@ -274,3 +274,7 @@ tests/               testes de integração (Vitest + Postgres)
 e2e/                 teste ponta a ponta (Playwright)
 docker/              entrypoint do container
 ```
+
+### Cliente rápido no atendimento
+
+Em **Novo atendimento**, busque um cliente existente ou preencha nome e telefone no próprio formulário. Endereço, modelo e autorização de mensagens são opcionais. Confirme o porte antes de salvar: ele define o preço. Cadastro e reserva são gravados juntos; se a vaga não estiver disponível, nenhum cliente é criado. Números duplicados na mesma empresa direcionam à busca, sem atualizar a ficha por engano. O endereço pode ser completado em **Clientes → Dados do cliente**.

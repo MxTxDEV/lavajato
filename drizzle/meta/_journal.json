@@ -15,6 +15,13 @@
       "when": 1797090830239,
       "tag": "0001_support_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797639404429,
+      "tag": "0002_customer_address",
+      "breakpoints": true
     }
   ]
 }
