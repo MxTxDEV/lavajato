@@ -1,11 +1,13 @@
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db";
-import { businessHours, companies, scheduleBlocks } from "../db/schema";
+import { appointments, businessHours, companies, scheduleBlocks } from "../db/schema";
 import { assertOwner, type TenantContext } from "../context";
 import { auditTenant } from "../audit";
-import { invalid, notFound } from "../errors";
-import { hhmmToMinutes, isValidTimeZone, zonedDateTimeToUtc } from "@/lib/time";
+import { conflict, invalid, notFound } from "../errors";
+import { dayRangeUtc, hhmmToMinutes, isDateKey, isValidTimeZone, localDateKey, zonedDateTimeToUtc } from "@/lib/time";
+
+import { lockCompany, OCCUPYING } from "./appointments";
 
 export async function getCompanySettings(ctx: TenantContext) {
   const [company] = await db.select().from(companies).where(eq(companies.id, ctx.companyId));
@@ -78,20 +80,28 @@ export async function updateBusinessHours(ctx: TenantContext, rows: HoursInput) 
 
 export async function addBlock(
   ctx: TenantContext,
-  raw: { date: string; start: string; endDate?: string; end: string; reason?: string },
+  raw: { date: string; start: string; endDate?: string; end: string; reason?: string; kind?: string; allDay?: boolean },
 ) {
   assertOwner(ctx);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.date)) throw invalid("Data inválida.");
-  const endDate = raw.endDate && /^\d{4}-\d{2}-\d{2}$/.test(raw.endDate) ? raw.endDate : raw.date;
-  if (hhmmToMinutes(raw.start) === null || hhmmToMinutes(raw.end) === null) throw invalid("Horário inválido.");
-  const startsAt = zonedDateTimeToUtc(raw.date, raw.start, ctx.timezone);
-  const endsAt = zonedDateTimeToUtc(endDate, raw.end, ctx.timezone);
-  if (startsAt >= endsAt) throw invalid("O fim do bloqueio deve ser depois do início.");
-  const [b] = await db
-    .insert(scheduleBlocks)
-    .values({ companyId: ctx.companyId, startsAt, endsAt, reason: raw.reason?.trim().slice(0, 200) || null })
-    .returning();
-  return b;
+  const { date, start, end, allDay } = raw;
+  const endDate = raw.endDate || date;
+  const kind = z.enum(["holiday", "day_off", "commitment", "other"]).parse(raw.kind || "other");
+  if (!isDateKey(date) || !isDateKey(endDate)) throw invalid("Data inválida.");
+  if (!allDay && (hhmmToMinutes(start) === null || hhmmToMinutes(end) === null || hhmmToMinutes(start) === 1440 || hhmmToMinutes(end) === 1440)) throw invalid("Horário inválido.");
+  return db.transaction(async tx => {
+    const company = await lockCompany(tx, ctx.companyId);
+    if (date < localDateKey(new Date(), company.timezone)) throw invalid("Selecione uma data a partir de hoje.");
+    const startsAt = allDay ? dayRangeUtc(date, company.timezone).start : zonedDateTimeToUtc(date, start, company.timezone);
+    const endsAt = allDay ? dayRangeUtc(endDate, company.timezone).end : zonedDateTimeToUtc(endDate, end, company.timezone);
+    if (!(startsAt < endsAt)) throw invalid("O fim do bloqueio deve ser depois do início.");
+    const [overlap] = await tx.select({ id: appointments.id }).from(appointments).where(and(
+      eq(appointments.companyId, ctx.companyId), inArray(appointments.status, OCCUPYING), lt(appointments.startsAt, endsAt), gt(appointments.endsAt, startsAt),
+    )).limit(1);
+    if (overlap) throw conflict("Já existem atendimentos nesse período. Remarque-os antes de bloquear.");
+    const [block] = await tx.insert(scheduleBlocks).values({ companyId: ctx.companyId, startsAt, endsAt, kind, reason: raw.reason?.trim().slice(0, 200) || null }).returning();
+    await auditTenant(tx, ctx, { action: "settings.block.create", targetType: "schedule_block", targetId: block.id });
+    return block;
+  });
 }
 
 export async function removeBlock(ctx: TenantContext, blockId: string) {

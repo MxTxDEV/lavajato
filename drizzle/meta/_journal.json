@@ -22,6 +22,13 @@
       "when": 1797639404429,
       "tag": "0002_customer_address",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797644000000,
+      "tag": "0003_agenda_publica",
+      "breakpoints": true
     }
   ]
 }

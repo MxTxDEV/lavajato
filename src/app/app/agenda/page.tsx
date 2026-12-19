@@ -2,12 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, eq, gt, lt } from "drizzle-orm";
 import { requireTenantPage } from "@/server/session";
+import { ActionForm } from "@/components/action-form";
+import { SubmitButton } from "@/components/submit-button";
+import { archiveBookingRequestAction } from "@/app/app/actions";
+import { pendingBookingRequests } from "@/server/services/public-booking";
+import { blockLabel } from "@/lib/agenda-blocks";
 import { listDay, listWeek } from "@/server/services/appointments";
 import { db } from "@/server/db";
 import { businessHours, scheduleBlocks } from "@/server/db/schema";
 import { AppointmentCard } from "@/components/appointment-card";
 import { EmptyState, LinkButton, Notice, StatusBadge, buttonClass, cx } from "@/components/ui";
-import { addDaysToKey, dayRangeUtc, fmtDateLong, fmtTime, isDateKey, localDateKey, minutesToHHMM, weekdayOfKey } from "@/lib/time";
+import { addDaysToKey, dayRangeUtc, fmtDateLong, fmtDateTime, fmtTime, isDateKey, localDateKey, minutesToHHMM, weekdayOfKey } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Agenda" };
 
@@ -32,11 +37,12 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const href = (data: string, vista = view, filtro?: string) =>
     `/app/agenda?dia=${data}&vista=${vista}${filtro ? `&filtro=${filtro}` : ""}`;
   const { start, end } = dayRangeUtc(day, ctx.timezone);
-  const [items, hours, blocks] = await Promise.all([
+  const [items, hours, blocks, pending] = await Promise.all([
     view === "semana" ? listWeek(ctx, first) : listDay(ctx, day),
     db.select().from(businessHours).where(eq(businessHours.companyId, ctx.companyId)),
-    view === "semana" ? Promise.resolve([]) : db.select().from(scheduleBlocks)
-      .where(and(eq(scheduleBlocks.companyId, ctx.companyId), lt(scheduleBlocks.startsAt, end), gt(scheduleBlocks.endsAt, start))),
+    db.select().from(scheduleBlocks)
+      .where(and(eq(scheduleBlocks.companyId, ctx.companyId), lt(scheduleBlocks.startsAt, view === "semana" ? dayRangeUtc(endDay, ctx.timezone).end : end), gt(scheduleBlocks.endsAt, view === "semana" ? dayRangeUtc(first, ctx.timezone).start : start))),
+    pendingBookingRequests(ctx),
   ]);
   const openHours = hours.find((h) => h.weekday === weekdayOfKey(day));
   const live = items.filter(i => !excluded(i.status));
@@ -45,6 +51,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const matches = stage ? items.filter(i => (stage.statuses as readonly string[]).includes(i.status)) : live;
   const dayItems = (d: string) => items.filter(i => localDateKey(i.startsAt, ctx.timezone) === d && !excluded(i.status));
   const showAdd = day >= today;
+  const tomorrow = addDaysToKey(today, 1);
+  const thisWeek = addDaysToKey(today, -((weekdayOfKey(today)+6)%7));
   return (
     <div className="space-y-5">
       <header className="rounded-[1.6rem] border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
@@ -53,6 +61,12 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
             <h1 className="text-3xl font-bold tracking-tight">Agenda</h1>
             <p className="mt-1 text-sm text-slate-600">Organize horários, acompanhe a lavagem e veja o que falta fazer.</p></div>
           {showAdd && <LinkButton href={`/app/atendimentos/novo?dia=${day}&modo=agenda`} size="sm">+ Agendar</LinkButton>}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href={href(today,"dia")} className={buttonClass("secondary","sm")}>Hoje</Link>
+          <Link href={href(tomorrow,"dia")} className={buttonClass("secondary","sm")}>Amanhã</Link>
+          <Link href={href(thisWeek,"semana")} className={buttonClass("secondary","sm")}>Esta semana</Link>
+          {ctx.role === "owner" && <Link href="/app/configuracoes#bloqueios" className={buttonClass("secondary","sm")}>Configurar bloqueios</Link>}
         </div>
         <nav aria-label="Visualização da agenda" className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 sm:max-w-sm">
           {([["dia","Dia"],["semana","Semana"],["etapas","Por etapas"]] as const).map(([v,label]) =>
@@ -85,20 +99,33 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         </nav>}
       </section>
 
-      {blocks.length>0&&<div className="space-y-2">{blocks.map(b=><Notice key={b.id} tone="warn">
-        Horário bloqueado: {b.startsAt < start ? "desde o início do dia" : fmtTime(b.startsAt,ctx.timezone)} até {b.endsAt >= end ? "o fim do dia" : fmtTime(b.endsAt,ctx.timezone)}{b.reason?` · ${b.reason}`:""}
+      {view !== "semana" && blocks.length>0&&<div className="space-y-2">{blocks.map(b=><Notice key={b.id} tone="warn">
+        {blockLabel(b.kind)}: {b.startsAt < start ? "desde o início do dia" : fmtTime(b.startsAt,ctx.timezone)} até {b.endsAt >= end ? "o fim do dia" : fmtTime(b.endsAt,ctx.timezone)}{b.reason?` · ${b.reason}`:""}
       </Notice>)}</div>}
+
+      {pending.length > 0 && <details className="rounded-2xl border border-slate-200 bg-white p-4">
+        <summary className="cursor-pointer font-semibold">Solicitações pelo link · {pending.length}</summary>
+        <p className="mt-2 text-sm text-slate-600">Pedidos não reservam vaga. Crie o agendamento para confirmar o horário e depois arquive o pedido.</p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">{pending.map(r=><li className="rounded-xl border border-slate-200 p-3" key={r.id}>
+          <p className="font-semibold">{r.name} · {r.service}</p><p className="text-sm text-slate-600">{fmtDateTime(r.startsAt,ctx.timezone)} · {r.phone}</p>
+          <div className="mt-2 flex flex-wrap gap-2"><Link href={`/app/atendimentos/novo?modo=agenda&dia=${localDateKey(r.startsAt,ctx.timezone)}`} className={buttonClass("secondary","sm")}>Criar agendamento</Link>
+            <ActionForm action={archiveBookingRequestAction.bind(null,r.id)}><SubmitButton variant="secondary">Arquivar</SubmitButton></ActionForm></div>
+        </li>)}</ul>
+      </details>}
 
       {view==="semana" ? (
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
           {week.map(d=>{
             const upcoming=dayItems(d);
             const h=hours.find(x=>x.weekday===weekdayOfKey(d));
+            const range=dayRangeUtc(d,ctx.timezone);
+            const labels=[...new Set(blocks.filter(b=>b.startsAt<range.end&&b.endsAt>range.start).map(b=>blockLabel(b.kind)))];
             return <section key={d} className={cx("min-w-0 rounded-2xl border bg-white p-3",d===today?"border-brand-500":"border-slate-200")}>
               <Link href={href(d,"dia")} className="flex items-center justify-between gap-2 font-semibold text-brand-700 hover:underline">
                 <span>{weekdays[weekdayOfKey(d)]} · {d.slice(8)}/{d.slice(5,7)}</span><span className="text-xs">{d===today?"Hoje":upcoming.length}</span>
               </Link>
               <p className="mt-1 text-xs text-slate-500">{h?.isOpen?`${minutesToHHMM(h.openMinute)}–${minutesToHHMM(h.closeMinute)}`:"Fechado"}</p>
+              {labels.length > 0 && <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">{labels.join(" · ")}</p>}
               <ul className="mt-3 space-y-2">{upcoming.slice(0,4).map(a=><li key={a.id}>
                 <Link href={`/app/atendimentos/${a.id}`} className="block rounded-lg bg-slate-50 p-2 text-sm hover:bg-brand-50">
                   <span className="block break-words font-medium">{fmtTime(a.startsAt,ctx.timezone)} · {a.vehicleModel}</span>

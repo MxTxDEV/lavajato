@@ -13,6 +13,7 @@ import {
   createAppointment,
   rescheduleAppointment,
 } from "@/server/services/appointments";
+import { archiveBookingRequest, setPublicBooking } from "@/server/services/public-booking";
 import { recordPayment, refundPayment } from "@/server/services/cash";
 import { addVehicle, createCustomer, setConsent, updateCustomer, updateVehicle } from "@/server/services/customers";
 import { createService, setServiceActive, updateService } from "@/server/services/catalog";
@@ -302,6 +303,7 @@ export async function hoursAction(_p: unknown, fd: FormData): Promise<ActionResu
     }));
     await updateBusinessHours(ctx, rows);
     revalidatePath("/app/configuracoes");
+    revalidatePath("/app/agenda");
   }, "Horários salvos.");
 }
 
@@ -313,9 +315,12 @@ export async function addBlockAction(_p: unknown, fd: FormData): Promise<ActionR
       start: str(fd, "start"),
       endDate: str(fd, "endDate"),
       end: str(fd, "end"),
+      kind: str(fd, "kind"),
+      allDay: fd.get("allDay") === "on",
       reason: str(fd, "reason"),
     });
     revalidatePath("/app/configuracoes");
+    revalidatePath("/app/agenda");
   }, "Bloqueio adicionado.");
 }
 
@@ -324,6 +329,7 @@ export async function removeBlockAction(id: string): Promise<ActionResult> {
     const ctx = await requireTenantAction();
     await removeBlock(ctx, id);
     revalidatePath("/app/configuracoes");
+    revalidatePath("/app/agenda");
   });
 }
 
@@ -447,4 +453,19 @@ export async function simulateStatusAction(logId: string, status: "delivered" | 
     });
     revalidatePath("/app", "layout");
   });
+}
+
+export async function publicBookingSettingsAction(_p: unknown,fd: FormData): Promise<ActionResult> {
+  return runAction(async ()=>{
+    const ctx=await requireTenantAction();
+    await setPublicBooking(ctx,fd.get("enabled")==="on");
+    revalidatePath("/app/configuracoes");
+    revalidatePath("/app/agenda");
+  },"Link de agendamento atualizado.");
+}
+export async function archiveBookingRequestAction(id:string): Promise<ActionResult> {
+  return runAction(async ()=>{
+    await archiveBookingRequest(await requireTenantAction(),id);
+    revalidatePath("/app/agenda");
+  },"Solicitação arquivada.");
 }

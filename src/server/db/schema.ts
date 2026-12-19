@@ -114,6 +114,7 @@ export const companies = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
     slug: text("slug").notNull().unique(),
+    publicBookingEnabled: boolean("public_booking_enabled").notNull().default(false),
     timezone: text("timezone").notNull().default("America/Sao_Paulo"),
     contactName: text("contact_name"),
     contactEmail: text("contact_email"),
@@ -213,9 +214,11 @@ export const scheduleBlocks = pgTable(
     startsAt: ts("starts_at").notNull(),
     endsAt: ts("ends_at").notNull(),
     reason: text("reason"),
+    kind: text("kind").notNull().default("other"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
+    check("schedule_blocks_kind_chk", sql`${t.kind} in ('holiday', 'day_off', 'commitment', 'other')`),
     index("schedule_blocks_company_range_idx").on(t.companyId, t.startsAt),
     check("schedule_blocks_range_chk", sql`${t.startsAt} < ${t.endsAt}`),
   ],
@@ -670,3 +673,17 @@ export const supportSessions = pgTable(
   },
   (t) => [index("support_sessions_user_idx").on(t.superAdminUserId, t.createdAt)],
 );
+
+export const publicBookingRequests = pgTable("public_booking_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  serviceId: uuid("service_id").notNull().references(() => services.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  startsAt: ts("starts_at").notNull(),
+  handled: boolean("handled").notNull().default(false),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [
+  index("public_booking_company_created_idx").on(t.companyId, t.createdAt),
+  uniqueIndex("public_booking_dedupe_idx").on(t.companyId, t.serviceId, t.phone, t.startsAt),
+]);

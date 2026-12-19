@@ -6,7 +6,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { OwnerOnly } from "@/components/owner-only";
 import { TIMEZONES } from "@/components/company-fields";
 import { Button, Card, Field, PageHeader, Section } from "@/components/ui";
-import { addBlockAction, hoursAction, profileAction, removeBlockAction } from "@/app/app/actions";
+import { AGENDA_BLOCKS, blockLabel } from "@/lib/agenda-blocks";
+import { addBlockAction, hoursAction, profileAction, publicBookingSettingsAction, removeBlockAction } from "@/app/app/actions";
 import { fmtDateTime, localDateKey, minutesToHHMM } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Configurações" };
@@ -79,14 +80,24 @@ export default async function SettingsPage() {
         </Card>
       </Section>
 
-      <Section title="Bloqueios (folgas, feriados, manutenção)" id="bloqueios">
+      <Section title="Link de agendamento" id="agenda-publica">
+        <Card>
+          <ActionForm action={publicBookingSettingsAction}>
+            <label className="flex gap-2"><input type="checkbox" name="enabled" defaultChecked={company.publicBookingEnabled} /> Permitir solicitações pelo link</label>
+            <p className="text-sm text-slate-600">Os pedidos chegam à Agenda e só viram agendamento depois de confirmados pela equipe.</p>
+            {company.publicBookingEnabled && <a href={`/agendar/${company.slug}`} target="_blank" rel="noreferrer" className="block text-brand-700 underline">Abrir link para compartilhar</a>}
+            <SubmitButton>Salvar link</SubmitButton>
+          </ActionForm>
+        </Card>
+      </Section>
+      <Section title="Bloqueios da agenda" id="bloqueios">
         <Card>
           {blocks.length > 0 && (
             <ul className="mb-4 divide-y divide-slate-100 text-sm">
               {blocks.map((b) => (
                 <li key={b.id} className="flex items-center justify-between gap-2 py-2">
                   <span>
-                    {fmtDateTime(b.startsAt, ctx.timezone)} → {fmtDateTime(b.endsAt, ctx.timezone)}
+                    <b>{blockLabel(b.kind)}</b> · {fmtDateTime(b.startsAt, ctx.timezone)} → {fmtDateTime(b.endsAt, ctx.timezone)}
                     {b.reason && <span className="block text-xs text-slate-500">{b.reason}</span>}
                   </span>
                   <ActionForm action={removeBlockAction.bind(null, b.id)}>
@@ -99,6 +110,8 @@ export default async function SettingsPage() {
             </ul>
           )}
           <ActionForm action={addBlockAction} resetOnSuccess>
+            <Field label="Tipo do bloqueio" htmlFor="b-kind"><select name="kind" id="b-kind" className="input">{Object.entries(AGENDA_BLOCKS).map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></Field>
+            <label className="flex items-center gap-2"><input name="allDay" type="checkbox" defaultChecked /> Dia inteiro (ignora os horários abaixo)</label>
             <div className="grid grid-cols-2 gap-x-3">
               <Field label="Data início" htmlFor="b-date">
                 <input id="b-date" name="date" type="date" min={today} className="input" required defaultValue={today} />
@@ -107,14 +120,14 @@ export default async function SettingsPage() {
                 <input id="b-start" name="start" type="time" className="input" required defaultValue="12:00" />
               </Field>
               <Field label="Data fim" htmlFor="b-end-date">
-                <input id="b-end-date" name="endDate" type="date" min={today} className="input" defaultValue={today} />
+                <input id="b-end-date" name="endDate" type="date" min={today} className="input" />
               </Field>
               <Field label="Hora fim" htmlFor="b-end">
                 <input id="b-end" name="end" type="time" className="input" required defaultValue="13:00" />
               </Field>
             </div>
-            <Field label="Motivo (opcional)" htmlFor="b-reason">
-              <input id="b-reason" name="reason" className="input" maxLength={200} placeholder="Ex.: almoço, feriado" />
+            <Field label="Observação interna (opcional)" htmlFor="b-reason">
+              <input id="b-reason" name="reason" className="input" maxLength={200} placeholder="Aparece só para a equipe" />
             </Field>
             <SubmitButton variant="secondary">Adicionar bloqueio</SubmitButton>
           </ActionForm>

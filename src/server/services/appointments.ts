@@ -94,7 +94,7 @@ export const createAppointmentSchema = z.object({
   "Escolha um cliente com veículo ou preencha o cadastro rápido.",
 );
 
-async function lockCompany(tx: Tx, companyId: string) {
+export async function lockCompany(tx: Tx, companyId: string) {
   const [c] = await tx.select().from(companies).where(eq(companies.id, companyId)).for("update");
   if (!c) throw notFound();
   if (c.status !== "active") throw new AppError("SUSPENDED", "Este lava-jato está suspenso.");
@@ -105,7 +105,7 @@ async function lockCompany(tx: Tx, companyId: string) {
  * Verifica horário de funcionamento, bloqueios e capacidade simultânea.
  * Deve ser chamada com a empresa travada (lockCompany) para evitar reservas concorrentes.
  */
-async function assertSlotAvailable(
+export async function assertSlotAvailable(
   tx: Tx,
   company: typeof companies.$inferSelect,
   startsAt: Date,
@@ -559,7 +559,7 @@ export async function getAppointment(ctx: TenantContext, id: string) {
 }
 
 /** Horários livres do dia para a duração informada. */
-export async function availableSlots(ctx: TenantContext, dateKey: string, durationMinutes: number, rescheduleId?: string) {
+export async function availableSlots(ctx: Pick<TenantContext, "companyId">, dateKey: string, durationMinutes: number, rescheduleId?: string) {
   if (!isDateKey(dateKey) || !Number.isFinite(durationMinutes)) return [];
   if (rescheduleId) {
     if (!z.string().uuid().safeParse(rescheduleId).success) return [];
