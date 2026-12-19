@@ -23,15 +23,15 @@ function isActive(path: string, href: string) {
 }
 
 /** Menu inferior no celular: Hoje · Agenda · Clientes · Caixa · Mais */
-export function BottomNav() {
+export function BottomNav({ canCash }: { canCash: boolean }) {
   const path = usePathname();
-  const items = [...MAIN, { href: "/app/mais", label: "Mais", icon: "☰" }];
+  const items = [...MAIN.filter(i=>canCash||i.href!=="/app/caixa"), { href: "/app/mais", label: "Mais", icon: "☰" }];
   return (
     <nav
       aria-label="Menu principal"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className={cx("grid",canCash?"grid-cols-5":"grid-cols-4")}>
         {items.map((i) => {
           const active = isActive(path, i.href) || (i.href === "/app/mais" && MORE_OWNER.some((m) => isActive(path, m.href)));
           return (
@@ -58,7 +58,7 @@ export function BottomNav() {
 }
 
 /** Menu lateral no desktop. */
-export function SideNav({ isOwner }: { isOwner: boolean }) {
+export function SideNav({ isOwner, canCash }: { isOwner: boolean; canCash: boolean }) {
   const path = usePathname();
   const link = (href: string, label: string, icon?: string) => (
     <Link
@@ -76,7 +76,7 @@ export function SideNav({ isOwner }: { isOwner: boolean }) {
   );
   return (
     <nav aria-label="Menu principal" className="space-y-1">
-      {MAIN.map((i) => link(i.href, i.label, i.icon))}
+      {MAIN.filter(i=>canCash||i.href!=="/app/caixa").map((i) => link(i.href, i.label, i.icon))}
       {isOwner && (
         <>
           <p className="px-3 pt-4 text-xs font-semibold uppercase text-slate-400">Gestão</p>

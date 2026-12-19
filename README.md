@@ -30,10 +30,10 @@ SaaS multiempresa para pequenos lava-jatos: agenda, fila de lavagem, clientes e 
 
 **Dono e atendente** (`/app`)
 - Convite de uso único com validade de 7 dias; a pessoa cria a própria senha. Não há cadastro público nem senha padrão.
-- Menu no celular: **Hoje · Agenda · Clientes · Caixa · Mais**. No desktop, menu lateral.
+- Menu no celular: **Hoje · Agenda · Clientes · Caixa · Mais**. Caixa aparece para quem tem permissão. No desktop, menu lateral.
 - **Hoje:** próximos horários, carros em atendimento, prontos para retirada e pagamentos pendentes, com o botão da próxima etapa em cada cartão e o CTA **Novo atendimento**.
 - **Fluxo:** Agendado → Chegou → Em lavagem → Pronto → Entregue; Cancelado e Não compareceu são saídas registradas. Cada mudança entra no histórico. Dá para voltar uma etapa por engano. *Entregue não significa Pago.*
-- **Agenda:** horários de funcionamento por dia, bloqueios, capacidade simultânea (padrão 1), horários livres calculados, remarcação, cancelamento, falta e chegada sem agendamento. Dupla reserva é impedida no servidor (trava por empresa na transação) e o clique duplo não cria dois atendimentos (chave de idempotência).
+- **Agenda:** vistas **Dia**, **Semana** e **Por etapas**, filtros de status e remarcação pelas vagas disponíveis. O dia escolhido ao iniciar um agendamento acompanha o cadastro de um cliente novo. Exibe horários de funcionamento por dia, bloqueios, capacidade simultânea (padrão 1), horários livres calculados, remarcação, cancelamento, falta e chegada sem agendamento. Dupla reserva é impedida no servidor (trava por empresa na transação) e o clique duplo não cria dois atendimentos (chave de idempotência).
 - **Serviços:** nome, duração, preço por porte (pequeno/médio/grande), extras e desativação. O atendimento guarda preço e duração combinados.
 - **Clientes:** nome + WhatsApp (único por empresa, normalizado em E.164), veículos (modelo, porte, placa opcional), histórico e registro de autorização para mensagens automáticas.
 - **Caixa:** valor combinado × recebido × saldo; Pix, dinheiro ou cartão; parcial ou total; observação e responsável. Correção é **estorno auditado** (o pagamento nunca é apagado). Não aceita valor acima do saldo. Resumo por meio de pagamento, pendências e histórico por período, sempre pelo momento do recebimento, em centavos e no fuso da empresa.

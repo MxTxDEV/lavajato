@@ -28,7 +28,9 @@ import {
 } from "../whatsapp/queue";
 import type { AppointmentStatus } from "@/lib/labels";
 import {
+  addDaysToKey,
   dayRangeUtc,
+  isDateKey,
   fmtDateTime,
   hhmmToMinutes,
   localDateKey,
@@ -250,7 +252,7 @@ export async function createAppointment(ctx: TenantContext, raw: z.input<typeof 
       if (input.walkIn) {
         startsAt = new Date(Math.floor(Date.now() / 60000) * 60000);
       } else {
-        if (!input.date || !input.time || hhmmToMinutes(input.time) === null) {
+        if (!isDateKey(input.date) || !input.time || hhmmToMinutes(input.time) === null) {
           throw invalid("Informe data e horário.");
         }
         startsAt = zonedDateTimeToUtc(input.date, input.time, company.timezone);
@@ -351,7 +353,7 @@ export async function changeStatus(
 }
 
 export async function rescheduleAppointment(ctx: TenantContext, id: string, date: string, time: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || hhmmToMinutes(time) === null) throw invalid("Data ou horário inválido.");
+  if (!isDateKey(date) || hhmmToMinutes(time) === null) throw invalid("Data ou horário inválido.");
   return db.transaction(async (tx) => {
     const company = await lockCompany(tx, ctx.companyId);
     const a = await lockAppointment(tx, ctx, id);
@@ -433,6 +435,15 @@ export async function listDay(ctx: TenantContext, dateKey: string): Promise<Appo
     .where(
       and(eq(appointments.companyId, ctx.companyId), gte(appointments.startsAt, start), lt(appointments.startsAt, end)),
     )
+    .orderBy(asc(appointments.startsAt));
+}
+
+/** Sete dias em uma consulta, sempre filtrados pela empresa da sessão. */
+export async function listWeek(ctx: TenantContext, firstDay: string): Promise<AppointmentListItem[]> {
+  const { start } = dayRangeUtc(firstDay, ctx.timezone);
+  const { end } = dayRangeUtc(addDaysToKey(firstDay, 6), ctx.timezone);
+  return baseList()
+    .where(and(eq(appointments.companyId, ctx.companyId), gte(appointments.startsAt, start), lt(appointments.startsAt, end)))
     .orderBy(asc(appointments.startsAt));
 }
 
@@ -530,7 +541,14 @@ export async function getAppointment(ctx: TenantContext, id: string) {
 }
 
 /** Horários livres do dia para a duração informada. */
-export async function availableSlots(ctx: TenantContext, dateKey: string, durationMinutes: number) {
+export async function availableSlots(ctx: TenantContext, dateKey: string, durationMinutes: number, rescheduleId?: string) {
+  if (!isDateKey(dateKey) || !Number.isFinite(durationMinutes)) return [];
+  if (rescheduleId) {
+    if (!z.string().uuid().safeParse(rescheduleId).success) return [];
+    const [original] = await db.select({ startsAt: appointments.startsAt, endsAt: appointments.endsAt }).from(appointments).where(and(eq(appointments.id, rescheduleId), eq(appointments.companyId, ctx.companyId), eq(appointments.status, "scheduled"))).limit(1);
+    if (!original) return [];
+    durationMinutes = (original.endsAt.getTime() - original.startsAt.getTime()) / 60000;
+  }
   const [company] = await db.select().from(companies).where(eq(companies.id, ctx.companyId));
   const [h] = await db
     .select()
@@ -545,6 +563,7 @@ export async function availableSlots(ctx: TenantContext, dateKey: string, durati
       and(
         eq(appointments.companyId, ctx.companyId),
         inArray(appointments.status, OCCUPYING),
+        rescheduleId ? ne(appointments.id, rescheduleId) : undefined,
         lt(appointments.startsAt, end),
         gt(appointments.endsAt, start),
       ),

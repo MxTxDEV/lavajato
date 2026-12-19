@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import { createAppointmentAction, slotsAction } from "@/app/app/actions";
 import { Button, cx } from "@/components/ui";
 import { formatBRL } from "@/lib/money";
@@ -21,22 +21,26 @@ export function AppointmentForm({
   services,
   defaultDate,
   today,
+  startScheduled,
+  canManageServices,
 }: {
   customerId: string;
   vehicles: Vehicle[];
   services: Service[];
   defaultDate: string;
   today: string;
+  startScheduled: boolean;
+  canManageServices: boolean;
 }) {
   const [state, formAction, pending] = useActionState(createAppointmentAction, null);
   const [key] = useState(() => crypto.randomUUID());
   const [vehicleId, setVehicleId] = useState(vehicles[0]?.id ?? "");
   const [selected, setSelected] = useState<string[]>([]);
-  const [mode, setMode] = useState<"schedule" | "walkin">(defaultDate === today ? "walkin" : "schedule");
+  const [mode, setMode] = useState<"schedule" | "walkin">(startScheduled ? "schedule" : "walkin");
   const [date, setDate] = useState(defaultDate);
   const [time, setTime] = useState("");
-  const [slots, setSlots] = useState<string[] | null>(null);
-  const [loadingSlots, startSlots] = useTransition();
+  const [slotResult, setSlotResult] = useState<{ key: string; times: string[]; failed?: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const vehicle = vehicles.find((v) => v.id === vehicleId);
   const chosen = services.filter((s) => selected.includes(s.id));
@@ -44,14 +48,22 @@ export function AppointmentForm({
   const duration = Math.max(15, chosen.reduce((a, s) => a + s.durationMinutes, 0));
   const hasMain = chosen.some((s) => s.kind === "main");
 
+  const requestKey = `${date}/${duration}/${attempt}`;
+  const slots = slotResult?.key === requestKey ? slotResult.times : null;
+  const loadingSlots = mode === "schedule" && !!date && hasMain && !slots;
+  const slotFailed = slotResult?.key === requestKey && slotResult.failed;
+  const validTime = slots?.includes(time) ? time : "";
+
   useEffect(() => {
-    if (mode !== "schedule" || !date) return;
-    startSlots(async () => {
-      const s = await slotsAction(date, duration);
-      setSlots(s);
-      setTime((t) => (s.includes(t) ? t : ""));
-    });
-  }, [date, duration, mode]);
+    if (mode !== "schedule" || !date || !hasMain) return;
+    let current = true;
+    slotsAction(date, duration).then((times) => {
+      if (!current) return;
+      setSlotResult({key:requestKey,times});
+      setTime((t) => times.includes(t) ? t : "");
+    }).catch(() => { if (current) setSlotResult({key:requestKey,times:[],failed:true}); });
+    return () => { current = false; };
+  }, [date, duration, mode, hasMain, requestKey]);
 
   const mains = useMemo(() => services.filter((s) => s.kind === "main"), [services]);
   const extras = useMemo(() => services.filter((s) => s.kind === "extra"), [services]);
@@ -86,11 +98,12 @@ export function AppointmentForm({
 
   return (
     <form action={formAction} className="space-y-6">
+      <p className="rounded-xl border border-sky-100 bg-sky-50 p-3 text-sm font-medium text-sky-900">2 de 2 · Confirme o veículo, os serviços e o horário do atendimento.</p>
       <input type="hidden" name="idempotencyKey" value={key} />
       <input type="hidden" name="customerId" value={customerId} />
 
       <fieldset>
-        <legend className="mb-2 font-semibold">Veículo</legend>
+        <legend className="mb-2 font-semibold">1. Veículo</legend>
         <div className="space-y-2">
           {vehicles.map((v) => (
             <label
@@ -114,9 +127,9 @@ export function AppointmentForm({
       </fieldset>
 
       <fieldset>
-        <legend className="mb-2 font-semibold">Serviço</legend>
+        <legend className="mb-2 font-semibold">2. Serviços</legend>
         {mains.length === 0 ? (
-          <p className="text-sm text-slate-500">Nenhum serviço ativo. Cadastre em Mais › Serviços.</p>
+          <p className="text-sm text-slate-500">Nenhum serviço ativo. {canManageServices ? "Cadastre em Mais › Serviços." : "Peça ao dono para cadastrar um serviço."}</p>
         ) : (
           <div className="space-y-2">{mains.map(serviceRow)}</div>
         )}
@@ -130,7 +143,7 @@ export function AppointmentForm({
       )}
 
       <fieldset>
-        <legend className="mb-2 font-semibold">Quando</legend>
+        <legend className="mb-2 font-semibold">3. Quando</legend>
         <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup">
           {(
             [
@@ -145,38 +158,40 @@ export function AppointmentForm({
                 mode === v ? "border-brand-500 bg-brand-50 text-brand-700" : "border-slate-200 bg-white",
               )}
             >
-              <input type="radio" name="mode" value={v} checked={mode === v} onChange={() => setMode(v)} className="sr-only" />
+              <input type="radio" name="mode" value={v} checked={mode === v} onChange={() => { setMode(v); setTime(""); setSlotResult(null); }} className="sr-only" />
               {l}
             </label>
           ))}
         </div>
+        <p className="mb-3 text-sm text-slate-600">{mode === "walkin" ? "O carro entra agora na fila como Chegou, sem reservar outro horário." : "Escolha um horário livre para reservar o atendimento."}</p>
         {mode === "schedule" && (
           <div className="space-y-3">
             <div>
               <label htmlFor="date" className="label">
                 Data
               </label>
-              <input id="date" name="date" type="date" min={today} className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
+              <input id="date" name="date" type="date" min={today} className="input" value={date} onChange={(e) => { setDate(e.target.value); setTime(""); setSlotResult(null); }} required />
             </div>
             <div>
               <p className="label" id="time-label">
                 Horário {loadingSlots && <span className="text-slate-400">(carregando…)</span>}
               </p>
-              <input type="hidden" name="time" value={time} />
-              {slots && slots.length === 0 && !loadingSlots && (
+              <input type="hidden" name="time" value={validTime} />
+              {!hasMain && <p className="text-sm text-slate-600">Escolha um serviço para ver os horários que comportam a duração.</p>}
+              {slotFailed && <p role="status" className="text-sm text-amber-700">Não foi possível consultar os horários. <button type="button" className="underline" onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</button></p>}
+              {hasMain && slots && slots.length === 0 && !loadingSlots && !slotFailed && (
                 <p className="text-sm text-amber-700">Sem horários livres nesse dia para essa duração.</p>
               )}
-              <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-labelledby="time-label">
+              <div className="grid grid-cols-4 gap-2" role="group" aria-labelledby="time-label">
                 {slots?.map((s) => (
                   <button
                     key={s}
                     type="button"
-                    role="radio"
-                    aria-checked={time === s}
+                    aria-pressed={validTime === s}
                     onClick={() => setTime(s)}
                     className={cx(
                       "min-h-11 rounded-lg border text-sm font-semibold",
-                      time === s ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white",
+                      validTime === s ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white",
                     )}
                   >
                     {s}
@@ -205,7 +220,7 @@ export function AppointmentForm({
             {state.error}
           </p>
         )}
-        <Button type="submit" size="lg" full disabled={pending || !hasMain || !vehicleId || (mode === "schedule" && !time)}>
+        <Button type="submit" size="lg" full disabled={pending || !hasMain || !vehicleId || (mode === "schedule" && (!validTime || !date || date < today))}>
           {pending ? "Salvando…" : mode === "walkin" ? "Registrar chegada" : "Agendar"}
         </Button>
       </div>

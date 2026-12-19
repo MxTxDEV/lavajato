@@ -13,7 +13,6 @@ import {
   notesAction,
   paymentAction,
   refundAction,
-  rescheduleAction,
   retryJobAction,
   simulateStatusAction,
 } from "@/app/app/actions";
@@ -29,6 +28,7 @@ import {
   type AppointmentStatus,
   type MessageEvent,
 } from "@/lib/labels";
+import { RescheduleForm } from "./reschedule-form";
 import { fmtDate, fmtDateTime, fmtTime, localDateKey } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Atendimento" };
@@ -255,18 +255,8 @@ export default async function AppointmentPage({
         <Section title="Outras ações" id="acoes">
           <Card className="space-y-4">
             {a.status === "scheduled" && (
-              <ActionForm action={rescheduleAction.bind(null, a.id)}>
-                <p className="mb-2 font-medium">Remarcar</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <Field label="Nova data" htmlFor="rs-date">
-                    <input id="rs-date" type="date" name="date" className="input" min={localDateKey(new Date(), tz)} defaultValue={localDateKey(a.startsAt, tz)} required />
-                  </Field>
-                  <Field label="Novo horário" htmlFor="rs-time">
-                    <input id="rs-time" type="time" name="time" className="input" step={300} defaultValue={fmtTime(a.startsAt, tz)} required />
-                  </Field>
-                </div>
-                <SubmitButton variant="secondary">Remarcar</SubmitButton>
-              </ActionForm>
+              <RescheduleForm id={a.id} initialDate={localDateKey(a.startsAt,tz)} initialTime={fmtTime(a.startsAt,tz)}
+                today={localDateKey(new Date(),tz)} duration={Math.round((a.endsAt.getTime()-a.startsAt.getTime())/60000)} />
             )}
             <div className="flex flex-wrap gap-2">
               {back && (

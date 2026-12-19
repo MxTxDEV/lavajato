@@ -20,14 +20,14 @@ export default async function TenantLayout({ children }: { children: React.React
         </form>
       </div>
     )}
-    <div className="min-h-dvh md:flex">
-      <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white p-4 md:block">
-        <p className="mb-1 text-xs uppercase text-slate-400">Lava-jato</p>
+    <div className="min-h-dvh bg-slate-50 md:flex">
+      <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white p-4 md:sticky md:top-0 md:block md:h-dvh md:overflow-auto">
+        <p className="mb-2 w-fit rounded-md bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-700">{ctx.role === "owner" ? "Gestão do lava-jato" : "Painel do atendente"}</p>
         <p className="mb-4 font-bold">{ctx.companyName}</p>
         <Link href="/app/atendimentos/novo" className={buttonClass("primary", "md", true) + " mb-4"}>
           + Novo atendimento
         </Link>
-        <SideNav isOwner={ctx.role === "owner"} />
+        <SideNav isOwner={ctx.role === "owner"} canCash={ctx.canCash} />
         {companies.length > 1 && (
           <form action={switchCompanyAction} className="mt-6">
             <label htmlFor="sw" className="label">
@@ -53,13 +53,14 @@ export default async function TenantLayout({ children }: { children: React.React
           </form>
         )}
       </aside>
-      <div className="flex-1">
+      <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
           <p className="truncate text-sm font-semibold">{ctx.companyName}</p>
+          <p className="text-xs text-slate-500">{ctx.role === "owner" ? "Gestão do lava-jato" : "Painel do atendente"}</p>
         </header>
-        <main className="mx-auto max-w-3xl px-4 pb-28 pt-4 md:pb-10 md:pt-8">{children}</main>
+        <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 md:pb-10 md:pt-8">{children}</main>
       </div>
-      <BottomNav />
+      <BottomNav canCash={ctx.canCash} />
     </div>
     </>
   );

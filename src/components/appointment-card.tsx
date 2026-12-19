@@ -29,7 +29,7 @@ export function AppointmentCard({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-slate-500">
-              {fmtTime(a.startsAt, tz)}
+              {fmtTime(a.startsAt, tz)}–{fmtTime(a.endsAt, tz)}
               {a.walkIn && " · sem agendamento"}
             </p>
             <h3 className="truncate text-lg font-bold">
@@ -41,14 +41,14 @@ export function AppointmentCard({
             </p>
             <p className="truncate text-sm text-slate-500">{a.services}</p>
           </div>
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex shrink-0 flex-col items-end gap-1">
             <StatusBadge status={a.status} />
             {showPay && balance > 0 && <span className="text-xs font-semibold text-amber-700">Falta {formatBRL(balance)}</span>}
           </div>
         </div>
       </Link>
       {showAction && (next || a.status === "ready") && (
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           {a.status === "ready" && (
             <a
               href={`/app/atendimentos/${a.id}/whatsapp?evento=ready`}
@@ -60,7 +60,7 @@ export function AppointmentCard({
             </a>
           )}
           {next && (
-            <ActionForm action={changeStatusAction.bind(null, a.id, a.status, next)} className="flex-1 [&_button]:w-full">
+            <ActionForm action={changeStatusAction.bind(null, a.id, a.status, next)} className="min-w-[8rem] flex-1 [&_button]:w-full">
               <SubmitButton variant={next === "delivered" ? "secondary" : "primary"} pendingText="…">
                 {ACTION_LABEL[next]}
               </SubmitButton>

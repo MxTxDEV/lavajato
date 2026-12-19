@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireTenantAction } from "@/server/session";
 import { runAction, str, type ActionResult } from "@/server/action";
+import { isDateKey } from "@/lib/time";
 import { invalid } from "@/server/errors";
 import {
   auditAppointmentNote,
@@ -70,10 +71,10 @@ export async function createAppointmentAction(_p: unknown, fd: FormData): Promis
   return res;
 }
 
-export async function slotsAction(date: string, duration: number): Promise<string[]> {
+export async function slotsAction(date: string, duration: number, rescheduleId?: string): Promise<string[]> {
   const ctx = await requireTenantAction();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
-  return availableSlots(ctx, date, Math.min(Math.max(duration, 15), 600));
+  if (!isDateKey(date) || !Number.isFinite(duration)) return [];
+  return availableSlots(ctx, date, Math.max(duration, 15), rescheduleId);
 }
 
 export async function changeStatusAction(
@@ -152,7 +153,11 @@ export async function createCustomerAction(_p: unknown, fd: FormData): Promise<A
       consent: fd.get("consent") === "on",
     });
     const next = str(fd, "next");
-    target = next === "atendimento" ? `/app/atendimentos/novo?cliente=${customer.id}` : `/app/clientes/${customer.id}`;
+    const query = new URLSearchParams({ cliente: customer.id });
+    const day = str(fd, "dia");
+    if (isDateKey(day)) query.set("dia", day);
+    if (str(fd, "modo") === "agenda") query.set("modo", "agenda");
+    target = next === "atendimento" ? `/app/atendimentos/novo?${query}` : `/app/clientes/${customer.id}`;
   });
   if (target) redirect(target);
   return res;

@@ -12,6 +12,7 @@ export function SubmitButton({
   full,
   name,
   value,
+  disabled,
 }: {
   children: ReactNode;
   pendingText?: string;
@@ -20,10 +21,11 @@ export function SubmitButton({
   full?: boolean;
   name?: string;
   value?: string;
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant={variant} size={size} full={full} disabled={pending} aria-busy={pending} name={name} value={value}>
+    <Button type="submit" variant={variant} size={size} full={full} disabled={pending || disabled} aria-busy={pending} name={name} value={value}>
       {pending ? pendingText : children}
     </Button>
   );

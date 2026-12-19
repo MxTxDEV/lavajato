@@ -10,16 +10,19 @@ import { NewCustomerFields, VehicleFields } from "@/components/customer-form-fie
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui";
 import { addVehicleAction, createCustomerAction } from "@/app/app/actions";
 import { formatPhoneBR } from "@/lib/phone";
-import { localDateKey } from "@/lib/time";
+import { fmtDateLong, isDateKey, localDateKey } from "@/lib/time";
 import { AppointmentForm } from "./appointment-form";
 
 export const metadata: Metadata = { title: "Novo atendimento" };
 
-export default async function NewAppointment({ searchParams }: { searchParams: Promise<{ cliente?: string; q?: string; dia?: string }> }) {
+export default async function NewAppointment({ searchParams }: { searchParams: Promise<{ cliente?: string; q?: string; dia?: string; modo?: string }> }) {
   const ctx = await requireTenantPage();
   const sp = await searchParams;
   const today = localDateKey(new Date(), ctx.timezone);
-  const day = sp.dia && /^\d{4}-\d{2}-\d{2}$/.test(sp.dia) && sp.dia >= today ? sp.dia : today;
+  const day = isDateKey(sp.dia) && sp.dia >= today ? sp.dia : today;
+
+  const booked = sp.modo === "agenda" || day !== today;
+  const mode = booked ? "&modo=agenda" : "";
 
   if (sp.cliente) {
     const [{ customer, vehicles }, services] = await Promise.all([orNotFound(getCustomer(ctx, sp.cliente)), listServices(ctx)]);
@@ -30,7 +33,7 @@ export default async function NewAppointment({ searchParams }: { searchParams: P
           subtitle={
             <>
               {customer.name} · {formatPhoneBR(customer.phoneE164)} ·{" "}
-              <Link href="/app/atendimentos/novo" className="text-brand-700 underline">
+              <Link href={`/app/atendimentos/novo?dia=${day}${mode}`} className="text-brand-700 underline">
                 trocar cliente
               </Link>
             </>
@@ -58,6 +61,8 @@ export default async function NewAppointment({ searchParams }: { searchParams: P
               }))}
               defaultDate={day}
               today={today}
+              startScheduled={booked}
+              canManageServices={ctx.role === "owner"}
             />
             <details className="mt-6">
               <summary className="cursor-pointer text-sm text-brand-700">Outro veículo deste cliente</summary>
@@ -79,9 +84,10 @@ export default async function NewAppointment({ searchParams }: { searchParams: P
   const looksLikePhone = q && q.replace(/\D/g, "").length >= 8;
   return (
     <>
-      <PageHeader title="Novo atendimento" subtitle="Quem é o cliente?" />
+      <PageHeader title="Novo atendimento" subtitle={`1 de 2 · Escolha o cliente${booked ? ` para ${fmtDateLong(day,ctx.timezone)}` : " ou cadastre um novo"}.`} />
       <form role="search" className="mb-4 flex gap-2">
         <input type="hidden" name="dia" value={day} />
+        {booked && <input type="hidden" name="modo" value="agenda" />}
         <label htmlFor="q" className="sr-only">
           Buscar cliente
         </label>
@@ -96,7 +102,7 @@ export default async function NewAppointment({ searchParams }: { searchParams: P
             <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
               {results.map((c) => (
                 <li key={c.id}>
-                  <Link href={`/app/atendimentos/novo?cliente=${c.id}&dia=${day}`} className="flex min-h-14 flex-col justify-center px-4 py-2">
+                  <Link href={`/app/atendimentos/novo?cliente=${c.id}&dia=${day}${mode}`} className="flex min-h-14 flex-col justify-center px-4 py-2">
                     <span className="font-medium">{c.name}</span>
                     <span className="text-xs text-slate-500">
                       {formatPhoneBR(c.phoneE164)} {c.vehicles && `· ${c.vehicles}`}
@@ -112,6 +118,8 @@ export default async function NewAppointment({ searchParams }: { searchParams: P
         <h2 className="mb-3 font-semibold">Cliente novo</h2>
         <ActionForm action={createCustomerAction}>
           <input type="hidden" name="next" value="atendimento" />
+          <input type="hidden" name="dia" value={day} />
+          {booked && <input type="hidden" name="modo" value="agenda" />}
           <NewCustomerFields phone={looksLikePhone ? q : undefined} />
           <SubmitButton full>Continuar</SubmitButton>
         </ActionForm>

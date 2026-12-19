@@ -15,24 +15,25 @@ export default async function TodayPage() {
   const nothing = !board.upcoming.length && !board.inProgress.length && !board.ready.length;
   return (
     <>
-      <div className="mb-4">
-        <p className="text-sm capitalize text-slate-500">{fmtDateLong(board.todayKey, ctx.timezone)}</p>
-        <h1 className="text-2xl font-bold">Hoje</h1>
-      </div>
+      <header className="mb-4 rounded-[1.6rem] bg-gradient-to-br from-slate-900 via-slate-800 to-sky-900 p-5 text-white shadow-sm sm:p-7">
+        <p className="text-sm capitalize text-sky-100">{fmtDateLong(board.todayKey, ctx.timezone)}</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">Hoje</h1>
+        <p className="mt-1 text-sm text-slate-200">Acompanhe cada carro, da chegada à retirada.</p>
+      </header>
       <LinkButton href="/app/atendimentos/novo" size="lg" full className="mb-6 shadow-md">
         + Novo atendimento
       </LinkButton>
 
       <div className="mb-6 grid grid-cols-3 gap-2 text-center">
         {[
-          ["Próximos", board.upcoming.length],
-          ["Lavando", board.inProgress.length],
-          ["Prontos", board.ready.length],
-        ].map(([l, n]) => (
-          <div key={l as string} className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
+          ["Agendados", board.upcoming.length, "#proximos"],
+          ["Em atendimento", board.inProgress.length, "#lavando"],
+          ["Prontos", board.ready.length, "#prontos"],
+         ].map(([l, n, href]) => (
+          <Link href={n ? String(href) : "/app/agenda"} key={l as string} className="rounded-xl bg-white p-3 ring-1 ring-slate-200 hover:bg-brand-50">
             <p className="text-2xl font-bold">{n}</p>
-            <p className="text-xs text-slate-500">{l}</p>
-          </div>
+            <p className="text-xs text-slate-600">{l}</p>
+          </Link>
         ))}
       </div>
 

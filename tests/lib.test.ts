@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { normalizePhoneE164 } from "@/lib/phone";
 import { parseBRLToCents, formatBRL } from "@/lib/money";
 import { buildWaMeLink, renderTemplate, unknownVariables } from "@/lib/message-template";
-import { dayRangeUtc, zonedDateTimeToUtc } from "@/lib/time";
+import { dayRangeUtc, isDateKey, zonedDateTimeToUtc } from "@/lib/time";
 
 describe("telefone E.164", () => {
   it("normaliza números brasileiros", () => {
@@ -104,4 +104,12 @@ describe("normalizeDatabaseUrl", () => {
     expect(normalizeDatabaseUrl("postgres://u:p@localhost:5432/db")).toBe("postgres://u:p@localhost:5432/db");
     expect(normalizeDatabaseUrl("postgres://u:p@h/db?sslmode=disable")).toBe("postgres://u:p@h/db?sslmode=disable");
   });
+});
+
+
+it("não aceita datas inválidas que seriam normalizadas para outro dia", () => {
+  expect(isDateKey("2028-02-29")).toBe(true);
+  for (const date of ["2027-02-29", "2026-04-31", "2026-13-01", "0000-01-01", "01/01/2026", undefined]) {
+    expect(isDateKey(date)).toBe(false);
+  }
 });

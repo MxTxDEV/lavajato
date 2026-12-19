@@ -22,6 +22,13 @@ export function zonedDateTimeToUtc(dateKey: string, hhmm: string, tz: string): D
   return fromZonedTime(`${dateKey}T${hhmm}:00`, tz);
 }
 
+/** Rejeita dias impossíveis sem depender do fuso do navegador. */
+export function isDateKey(value: unknown): value is string {
+  if (typeof value !== "string" || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T12:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 /** Início e fim (exclusivo) do dia local em UTC. */
 export function dayRangeUtc(dateKey: string, tz: string): { start: Date; end: Date } {
   const start = fromZonedTime(`${dateKey}T00:00:00`, tz);

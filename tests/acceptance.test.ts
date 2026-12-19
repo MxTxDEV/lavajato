@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/server/db";
 import { messageJobs, messageLogs, payments } from "@/server/db/schema";
 import { resolveTenantContext, type TenantContext } from "@/server/context";
-import { changeStatus, createAppointment, getAppointment, todayBoard } from "@/server/services/appointments";
+import { availableSlots, changeStatus, createAppointment, getAppointment, listWeek, todayBoard } from "@/server/services/appointments";
 import { cashSummary, recordPayment, refundPayment } from "@/server/services/cash";
 import { manualMessage, saveAutomation, saveCredentials, verifyConnection } from "@/server/services/whatsapp";
 import { processDueJobs } from "@/server/whatsapp/processor";
@@ -212,4 +212,23 @@ describe("fluxo de aceite", () => {
     const again = await resolveTenantContext(ctxA.userId, companyAId);
     expect(again.role).toBe("owner");
   });
+});
+
+
+it("mostra horários de remarcação sem disputar com a própria reserva e isola a semana por empresa", async () => {
+  const admin = await makeSuperAdmin();
+  const a = await makeCompanyWithOwner(admin);
+  const b = await makeCompanyWithOwner(admin);
+  const { customer, vehicle } = await makeCustomer(a.ctx, "(11) 98888-7753", false);
+  const service = await makeService(a.ctx, "main");
+  const date = futureDate();
+  const { appointment } = await createAppointment(a.ctx, {
+    customerId: customer.id, vehicleId: vehicle!.id, date, time: "10:00",
+    serviceIds: [service.id], idempotencyKey: idem(),
+  });
+  expect(await availableSlots(a.ctx, date, service.durationMinutes)).not.toContain("10:00");
+  expect(await availableSlots(a.ctx, date, 1, appointment.id)).toContain("10:00");
+  expect(await availableSlots(b.ctx, date, 1, appointment.id)).toEqual([]);
+  expect((await listWeek(a.ctx, date)).map(x=>x.id)).toContain(appointment.id);
+  expect(await listWeek(b.ctx, date)).toEqual([]);
 });
