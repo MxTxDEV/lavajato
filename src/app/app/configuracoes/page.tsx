@@ -94,7 +94,7 @@ export default async function SettingsPage() {
       <Section title="WhatsApp da empresa" id="whatsapp">
         <Card className="space-y-2">
           <p className="text-sm text-slate-600">Gerencie o número do lava-jato e as mensagens de atendimento.</p>
-          <LinkButton href="/app/whatsapp#conexao" variant="secondary" size="sm">Configurar WhatsApp</LinkButton>
+          <LinkButton href="/app/whatsapp#integracao" variant="secondary" size="sm">Configurar WhatsApp</LinkButton>
         </Card>
       </Section>
       <Section title="Bloqueios da agenda" id="bloqueios">
