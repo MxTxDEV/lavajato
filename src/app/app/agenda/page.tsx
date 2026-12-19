@@ -66,6 +66,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
           <Link href={href(today,"dia")} className={buttonClass("secondary","sm")}>Hoje</Link>
           <Link href={href(tomorrow,"dia")} className={buttonClass("secondary","sm")}>Amanhã</Link>
           <Link href={href(thisWeek,"semana")} className={buttonClass("secondary","sm")}>Esta semana</Link>
+          {ctx.role === "owner" && <Link href="/app/configuracoes#agenda-publica" className={buttonClass("secondary","sm")}>Link para clientes</Link>}
           {ctx.role === "owner" && <Link href="/app/configuracoes#bloqueios" className={buttonClass("secondary","sm")}>Configurar bloqueios</Link>}
         </div>
         <nav aria-label="Visualização da agenda" className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 sm:max-w-sm">

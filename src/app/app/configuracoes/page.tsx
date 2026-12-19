@@ -5,7 +5,8 @@ import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { OwnerOnly } from "@/components/owner-only";
 import { TIMEZONES } from "@/components/company-fields";
-import { Button, Card, Field, PageHeader, Section } from "@/components/ui";
+import { BookingShare } from "@/components/booking-share";
+import { Button, Card, Field, LinkButton, PageHeader, Section } from "@/components/ui";
 import { AGENDA_BLOCKS, blockLabel } from "@/lib/agenda-blocks";
 import { addBlockAction, hoursAction, profileAction, publicBookingSettingsAction, removeBlockAction } from "@/app/app/actions";
 import { fmtDateTime, localDateKey, minutesToHHMM } from "@/lib/time";
@@ -85,9 +86,15 @@ export default async function SettingsPage() {
           <ActionForm action={publicBookingSettingsAction}>
             <label className="flex gap-2"><input type="checkbox" name="enabled" defaultChecked={company.publicBookingEnabled} /> Permitir solicitações pelo link</label>
             <p className="text-sm text-slate-600">Os pedidos chegam à Agenda e só viram agendamento depois de confirmados pela equipe.</p>
-            {company.publicBookingEnabled && <a href={`/agendar/${company.slug}`} target="_blank" rel="noreferrer" className="block text-brand-700 underline">Abrir link para compartilhar</a>}
             <SubmitButton>Salvar link</SubmitButton>
           </ActionForm>
+          {company.publicBookingEnabled && <div className="mt-4 border-t border-slate-200 pt-4"><BookingShare slug={company.slug} name={company.name} /></div>}
+        </Card>
+      </Section>
+      <Section title="WhatsApp da empresa" id="whatsapp">
+        <Card className="space-y-2">
+          <p className="text-sm text-slate-600">Gerencie o número do lava-jato e as mensagens de atendimento.</p>
+          <LinkButton href="/app/whatsapp#conexao" variant="secondary" size="sm">Configurar WhatsApp</LinkButton>
         </Card>
       </Section>
       <Section title="Bloqueios da agenda" id="bloqueios">
