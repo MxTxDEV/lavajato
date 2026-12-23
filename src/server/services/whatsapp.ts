@@ -394,9 +394,9 @@ export async function messageHistory(ctx: TenantContext, limit = 100) {
 
 /**
  * Reenvio controlado do MESMO job (mesma chave de deduplicação: nunca cria duplicata).
- * - failed: falha definitiva da Meta → pode reenviar.
+ * - failed: falha definitiva → pode reenviar.
  * - unknown: resultado incerto → só com confirmação explícita (pode duplicar no cliente).
- * - sent: já aceito pela Meta → recusado.
+ * - sent: já enviado → recusado.
  */
 export async function retryJob(ctx: TenantContext, jobId: string, confirmUnknown = false) {
   assertOwner(ctx);
@@ -407,7 +407,7 @@ export async function retryJob(ctx: TenantContext, jobId: string, confirmUnknown
       .where(and(eq(messageJobs.id, jobId), eq(messageJobs.companyId, ctx.companyId)))
       .for("update");
     if (!job) throw notFound("Envio não encontrado.");
-    if (job.status === "sent") throw conflict("Esta mensagem já foi aceita pela Meta. Não será reenviada.");
+    if (job.status === "sent") throw conflict("Esta mensagem já foi enviada. Não será reenviada.");
     if (job.status === "unknown" && !confirmUnknown) {
       throw conflict("Resultado incerto: a mensagem pode ter chegado. Confirme para reenviar mesmo assim.");
     }

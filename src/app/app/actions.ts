@@ -29,6 +29,12 @@ import {
   syncTemplates,
   verifyConnection,
 } from "@/server/services/whatsapp";
+import {
+  connectEvolution,
+  disconnectEvolution,
+  refreshEvolution,
+  saveEvolutionAutomations,
+} from "@/server/services/evolution";
 import { processWebhookPayload } from "@/server/whatsapp/webhook";
 import { providerMode } from "@/server/whatsapp";
 import { kickQueue } from "@/server/whatsapp/kick";
@@ -399,6 +405,30 @@ export async function automationAction(event: MessageEvent, _p: unknown, fd: For
     });
     revalidatePath("/app/whatsapp");
   }, "Automação salva.");
+}
+
+/* Evolution API: conexão por QR Code. */
+
+export async function evolutionConnectAction(): Promise<ActionResult<{ connected: boolean; image?: string }>> {
+  return runAction(async () => connectEvolution(await requireTenantAction()));
+}
+
+export async function evolutionStatusAction(): Promise<ActionResult<{ connected: boolean }>> {
+  return runAction(async () => refreshEvolution(await requireTenantAction()));
+}
+
+export async function evolutionDisconnectAction(): Promise<ActionResult> {
+  return runAction(async () => {
+    await disconnectEvolution(await requireTenantAction());
+    revalidatePath("/app/whatsapp");
+  }, "WhatsApp desconectado.");
+}
+
+export async function evolutionAutomationsAction(_p: unknown, fd: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    await saveEvolutionAutomations(await requireTenantAction(), fd.getAll("event").map(String));
+    revalidatePath("/app/whatsapp");
+  }, "Mensagens automáticas salvas.");
 }
 
 export async function reminderLeadAction(_p: unknown, fd: FormData): Promise<ActionResult> {

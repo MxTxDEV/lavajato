@@ -151,7 +151,8 @@ Veja `.env.example`. Obrigatórias: `DATABASE_URL`, `BETTER_AUTH_SECRET` e `BETT
 | Variável | Para quê |
 |---|---|
 | `SUPER_ADMIN_REQUIRE_MFA` | Exige TOTP do Super Admin (padrão `true` em produção). |
-| `WHATSAPP_PROVIDER` | `disabled` (padrão: só o manual), `meta` (Cloud API) ou `simulator` (testes; recusado em produção). |
+| `WHATSAPP_PROVIDER` | `disabled` (padrão: só o manual), `evolution` (QR Code), `meta` (Cloud API) ou `simulator` (testes; recusado em produção). |
+| `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` | Endereço e chave do servidor Evolution API. Necessárias com `WHATSAPP_PROVIDER=evolution`, no app e no worker. |
 | `WHATSAPP_TOKEN_ENCRYPTION_KEY` | Chave AES-256 (32 bytes em base64) para cifrar os tokens Meta. Fica fora do banco; guarde em cofre de segredos. |
 | `META_APP_SECRET` | Segredo do app Meta da plataforma; valida a assinatura do webhook. |
 | `META_WEBHOOK_VERIFY_TOKEN` | Token que você escolhe e informa à Meta ao cadastrar o webhook. |
@@ -169,9 +170,17 @@ O servidor valida a configuração ao iniciar e se recusa a subir em produção 
 
 No atendimento, **Abrir WhatsApp** (ou **Avisar cliente**, quando está Pronto) abre `https://wa.me/<número E.164>?text=<texto escapado>` com a mensagem preenchida. O lavador revisa e envia no próprio WhatsApp. **Abrir o link não marca nada como enviado.** O dono edita os modelos em **Mais › WhatsApp**, com prévia ao vivo. Variáveis permitidas: `{{cliente}}`, `{{lava_jato}}`, `{{data}}`, `{{hora}}`, `{{veiculo}}`, `{{servico}}`; variáveis desconhecidas são recusadas.
 
+### Automático por QR Code: Evolution API
+
+1. No servidor, defina `WHATSAPP_PROVIDER=evolution`, `EVOLUTION_API_URL` e `EVOLUTION_API_KEY` e faça um novo deploy. Um servidor Evolution atende todos os lava-jatos, e pode ser compartilhado com outros sistemas: cada empresa usa a própria instância, `lavajato_<id da empresa>`, criada sozinha no primeiro QR Code.
+2. O dono abre **Mais › WhatsApp**, toca em **Conectar com QR Code** e lê o código em *WhatsApp › Aparelhos conectados*.
+3. Ainda na tela, marca quais mensagens saem sozinhas (confirmação, lembrete, remarcação, cancelamento, carro pronto) e ajusta os textos. São os mesmos textos do botão manual.
+
+Valem a mesma fila, a autorização do cliente e as mesmas garantias descritas abaixo. Diferenças: não há template para aprovar, o status para em **Enviada** (sem Entregue/Lida) e a resposta `PARAR` não revoga a autorização sozinha; revogue na ficha do cliente. A Evolution não é a API oficial da Meta: envio em massa pode levar ao bloqueio do número.
+
 ### Automático: opcional, por empresa, via WhatsApp Business Platform (Cloud API oficial)
 
-Não usa QR Code nem automação do WhatsApp Web. Usa um único **app Meta da plataforma**, e cada lava-jato informa o número dele.
+Com `WHATSAPP_PROVIDER=meta`. Usa um único **app Meta da plataforma**, e cada lava-jato informa o número dele.
 
 **Configurar o app da plataforma (uma vez, pelo operador):**
 1. Em developers.facebook.com, crie um app do tipo *Business* e adicione o produto **WhatsApp**.
@@ -194,7 +203,7 @@ Não usa QR Code nem automação do WhatsApp Web. Usa um único **app Meta da pl
 - Remarcar incrementa a versão do atendimento e cancela confirmação e lembrete antigos; cancelar ou marcar falta cancela os pendentes.
 - Na hora do envio tudo é revalidado: empresa ativa, versão, situação do atendimento, horário ainda futuro (lembrete), automação, integração, template aprovado e autorização.
 - Retentativas limitadas (3, com espera crescente) **apenas** para erros seguros (limite de taxa, falha antes de conectar). Timeout, conexão interrompida ou erro 5xx são tratados como **resultado incerto**: não há reenvio automático, e o dono pode reenviar com confirmação explícita. Um job travado há mais de 10 minutos vira "incerto". Envios com mais de 6 horas de atraso expiram.
-- Histórico com status reais: Agendada, Aceita pela Meta, Entregue, Lida ou Falhou, atualizados pelo webhook (assinatura HMAC-SHA256 sobre o corpo bruto, eventos deduplicados, roteamento pelo `phone_number_id` da empresa e status que nunca regride).
+- Histórico com status reais: Agendada, Enviada, Entregue, Lida ou Falhou, atualizados pelo webhook (assinatura HMAC-SHA256 sobre o corpo bruto, eventos deduplicados, roteamento pelo `phone_number_id` da empresa e status que nunca regride).
 
 **Simulador** (`WHATSAPP_PROVIDER=simulator`): aceita qualquer Phone Number ID numérico e token com 10+ caracteres, oferece templates aprovados de exemplo e **não envia nada de verdade**. Destinos terminados em `0000` simulam falha permanente, `9999` resultado incerto e `7777` erro temporário. Na tela do atendimento há botões para simular "entregue" e "lida", que passam pelo mesmo código do webhook.
 
@@ -266,7 +275,7 @@ src/
     db/              schema Drizzle e conexão
     auth/            Better Auth (servidor e cliente)
     services/        regras de negócio, sempre recebendo o contexto da empresa
-    whatsapp/        provedores (Meta, simulador), fila, processador e webhook
+    whatsapp/        provedores (Evolution, Meta, simulador), fila, processador e webhook
     context.ts       resolução de empresa/papel a partir da sessão
 drizzle/             migrações SQL
 scripts/             migrar, seed, criar Super Admin, worker, empacotamento

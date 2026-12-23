@@ -4,6 +4,7 @@ import {
   appointments,
   automations,
   companies,
+  manualTemplates,
   messageJobs,
   messageLogs,
   metaTemplates,
@@ -12,10 +13,12 @@ import {
 import { decryptSecret } from "../crypto";
 import { currentConsent } from "../services/customers";
 import { audit } from "../audit";
-import { getProvider } from ".";
+import { getProvider, providerMode } from ".";
+import { evolutionInstance, evolutionSendText } from "./evolution-client";
+import type { SendResult } from "./provider";
 import { templateValuesFor } from "./messages";
 import { e164Digits } from "@/lib/phone";
-import type { TemplateVariable } from "@/lib/message-template";
+import { DEFAULT_MANUAL_TEMPLATES, renderTemplate, type TemplateVariable } from "@/lib/message-template";
 import type { AppointmentStatus } from "@/lib/labels";
 
 type Job = typeof messageJobs.$inferSelect;
@@ -34,6 +37,79 @@ const REQUIRED_STATUS: Record<Job["event"], AppointmentStatus[]> = {
   cancelled: ["cancelled"],
   ready: ["ready"],
 };
+
+/** Envio pronto para sair, ou o motivo de não sair. */
+type Delivery = { sender: string; templateName: string | null; simulated: boolean; send: () => Promise<SendResult> };
+type Automation = typeof automations.$inferSelect;
+type Config = typeof whatsappConfigs.$inferSelect | undefined;
+type MessageData = NonNullable<Awaited<ReturnType<typeof templateValuesFor>>>;
+
+/** Evolution: texto livre, o mesmo que o dono edita para o botão "Abrir WhatsApp". */
+async function prepareEvolution(job: Job, cfg: Config, data: MessageData): Promise<Delivery | Outcome> {
+  const instance = evolutionInstance(job.companyId);
+  // "error" (caiu) ainda tenta: a conexão pode ter voltado sem ninguém abrir a tela.
+  if (cfg?.phoneNumberId !== instance || (cfg.status !== "connected" && cfg.status !== "error")) {
+    return { status: "skipped", reason: "WhatsApp não conectado" };
+  }
+  const [tpl] = await db
+    .select({ body: manualTemplates.body })
+    .from(manualTemplates)
+    .where(and(eq(manualTemplates.companyId, job.companyId), eq(manualTemplates.event, job.event)));
+  const text = renderTemplate(tpl?.body ?? DEFAULT_MANUAL_TEMPLATES[job.event], data.values);
+  return {
+    sender: instance,
+    templateName: null,
+    simulated: false,
+    send: () => evolutionSendText(instance, e164Digits(data.phoneE164), text),
+  };
+}
+
+/** Meta e simulador: só template aprovado. */
+async function prepareTemplate(job: Job, auto: Automation, cfg: Config, data: MessageData): Promise<Delivery | Outcome> {
+  const { templateName, templateLanguage: language } = auto;
+  if (!templateName || !language) return { status: "skipped", reason: "Automação desligada" };
+  if (!cfg || cfg.status !== "connected" || !cfg.phoneNumberId || !cfg.tokenCiphertext) {
+    return { status: "skipped", reason: "WhatsApp não conectado" };
+  }
+  const [tpl] = await db
+    .select()
+    .from(metaTemplates)
+    .where(
+      and(
+        eq(metaTemplates.companyId, job.companyId),
+        eq(metaTemplates.name, templateName),
+        eq(metaTemplates.language, language),
+      ),
+    );
+  if (!tpl || tpl.status !== "APPROVED") return { status: "skipped", reason: "Template não aprovado pela Meta" };
+  if (tpl.bodyParamCount !== auto.bodyParams.length) {
+    return { status: "skipped", reason: "Variáveis do template não conferem" };
+  }
+  const provider = getProvider();
+  if (!provider) return { status: "skipped", reason: "Envio automático desativado no servidor" };
+  const phoneNumberId = cfg.phoneNumberId;
+  let accessToken: string;
+  try {
+    accessToken = decryptSecret(cfg.tokenCiphertext);
+  } catch {
+    return { status: "failed", reason: "Credencial ilegível: salve o token novamente" };
+  }
+  return {
+    sender: phoneNumberId,
+    templateName,
+    simulated: provider.name === "simulator",
+    send: () =>
+      provider.sendTemplate(
+        { phoneNumberId, accessToken },
+        {
+          to: e164Digits(data.phoneE164),
+          templateName,
+          language,
+          bodyParams: auto.bodyParams.map((v) => data.values[v as TemplateVariable] ?? ""),
+        },
+      ),
+  };
+}
 
 /** Revalida tudo na hora do envio e chama o provedor. Nunca lança: devolve o desfecho. */
 async function processJob(job: Job): Promise<Outcome> {
@@ -64,55 +140,22 @@ async function processJob(job: Job): Promise<Outcome> {
     .select()
     .from(automations)
     .where(and(eq(automations.companyId, job.companyId), eq(automations.event, job.event)));
-  if (!auto?.enabled || !auto.templateName || !auto.templateLanguage) {
-    return { status: "skipped", reason: "Automação desligada" };
-  }
+  if (!auto?.enabled) return { status: "skipped", reason: "Automação desligada" };
   const [cfg] = await db.select().from(whatsappConfigs).where(eq(whatsappConfigs.companyId, job.companyId));
-  if (!cfg || cfg.status !== "connected" || !cfg.phoneNumberId || !cfg.tokenCiphertext) {
-    return { status: "skipped", reason: "WhatsApp não conectado" };
-  }
-  const [tpl] = await db
-    .select()
-    .from(metaTemplates)
-    .where(
-      and(
-        eq(metaTemplates.companyId, job.companyId),
-        eq(metaTemplates.name, auto.templateName),
-        eq(metaTemplates.language, auto.templateLanguage),
-      ),
-    );
-  if (!tpl || tpl.status !== "APPROVED") return { status: "skipped", reason: "Template não aprovado pela Meta" };
-  if (tpl.bodyParamCount !== auto.bodyParams.length) {
-    return { status: "skipped", reason: "Variáveis do template não conferem" };
-  }
 
   const data = await templateValuesFor(db, job.companyId, job.appointmentId);
   if (!data) return { status: "cancelled", reason: "Atendimento não encontrado" };
   const consent = await currentConsent(db, job.companyId, data.customerId);
   if (consent?.status !== "granted") return { status: "skipped", reason: "Cliente sem autorização para mensagens automáticas" };
 
-  const provider = getProvider();
-  if (!provider) return { status: "skipped", reason: "Envio automático desativado no servidor" };
-
-  let accessToken: string;
-  try {
-    accessToken = decryptSecret(cfg.tokenCiphertext);
-  } catch {
-    return { status: "failed", reason: "Credencial ilegível: salve o token novamente" };
-  }
+  const delivery =
+    providerMode() === "evolution" ? await prepareEvolution(job, cfg, data) : await prepareTemplate(job, auto, cfg, data);
+  if ("status" in delivery) return delivery;
 
   const attempt = job.attempts + 1;
   await db.update(messageJobs).set({ attempts: attempt, updatedAt: new Date() }).where(eq(messageJobs.id, job.id));
 
-  const result = await provider.sendTemplate(
-    { phoneNumberId: cfg.phoneNumberId, accessToken },
-    {
-      to: e164Digits(data.phoneE164),
-      templateName: auto.templateName,
-      language: auto.templateLanguage,
-      bodyParams: auto.bodyParams.map((v) => data.values[v as TemplateVariable] ?? ""),
-    },
-  );
+  const result = await delivery.send();
 
   if (result.ok) {
     await db
@@ -121,11 +164,11 @@ async function processJob(job: Job): Promise<Outcome> {
         companyId: job.companyId,
         jobId: job.id,
         appointmentId: job.appointmentId,
-        phoneNumberId: cfg.phoneNumberId,
+        phoneNumberId: delivery.sender,
         providerMessageId: result.messageId,
-        templateName: auto.templateName,
+        templateName: delivery.templateName,
         status: "accepted",
-        simulated: provider.name === "simulator",
+        simulated: delivery.simulated,
       })
       .onConflictDoNothing();
     return { status: "sent" };

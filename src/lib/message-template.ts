@@ -30,7 +30,7 @@ export function buildWaMeLink(phoneE164: string, text: string): string {
 export const DEFAULT_MANUAL_TEMPLATES = {
   confirmation:
     "Olá, {{cliente}}! Seu horário no {{lava_jato}} está confirmado para {{data}} às {{hora}} ({{servico}} – {{veiculo}}).",
-  reminder: "Oi, {{cliente}}! Lembrete: {{servico}} do {{veiculo}} hoje às {{hora}} no {{lava_jato}}. Até já!",
+  reminder: "Oi, {{cliente}}! Lembrete: {{servico}} do {{veiculo}} em {{data}} às {{hora}} no {{lava_jato}}. Até já!",
   rescheduled: "Olá, {{cliente}}! Seu horário no {{lava_jato}} foi remarcado para {{data}} às {{hora}}.",
   cancelled: "Olá, {{cliente}}. Seu horário de {{data}} às {{hora}} no {{lava_jato}} foi cancelado.",
   ready: "Oi, {{cliente}}! Seu {{veiculo}} está pronto para retirada no {{lava_jato}}. 🚗✨",

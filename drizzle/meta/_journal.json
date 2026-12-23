@@ -29,6 +29,13 @@
       "when": 1797640044355,
       "tag": "0003_agenda_publica",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798023600000,
+      "tag": "0004_lembrete_com_data",
+      "breakpoints": true
     }
   ]
 }

@@ -10,8 +10,11 @@ const schema = z.object({
   SUPER_ADMIN_REQUIRE_MFA: z.enum(["true", "false"]).optional(),
   /** Chave AES-256 (32 bytes em base64) para cifrar tokens Meta. */
   WHATSAPP_TOKEN_ENCRYPTION_KEY: z.string().optional(),
-  /** meta | simulator | disabled */
-  WHATSAPP_PROVIDER: z.enum(["meta", "simulator", "disabled"]).default("disabled"),
+  /** evolution | meta | simulator | disabled */
+  WHATSAPP_PROVIDER: z.enum(["evolution", "meta", "simulator", "disabled"]).default("disabled"),
+  /** Servidor Evolution API da plataforma (WHATSAPP_PROVIDER=evolution). */
+  EVOLUTION_API_URL: z.string().optional(),
+  EVOLUTION_API_KEY: z.string().optional(),
   META_GRAPH_VERSION: z.string().default("v23.0"),
   META_APP_SECRET: z.string().optional(),
   META_WEBHOOK_VERIFY_TOKEN: z.string().optional(),

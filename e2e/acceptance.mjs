@@ -151,7 +151,7 @@ try {
   // Processa a fila (simulador) e confere o histórico
   execSync("npm run -s worker -- --once", { stdio: "inherit" });
   await p.reload();
-  await p.getByText("Aceita pela Meta").waitFor();
+  await p.getByText("Enviada", { exact: true }).waitFor();
   assert(true, "mensagem automática aceita (simulador)");
   await p.getByRole("button", { name: "Simular entregue" }).click();
   await p.getByText("Entregue", { exact: true }).first().waitFor();

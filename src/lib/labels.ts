@@ -30,7 +30,7 @@ export type MessageEvent = keyof typeof EVENT_LABEL;
 export const JOB_STATUS_LABEL = {
   scheduled: "Agendada",
   processing: "Enviando",
-  sent: "Aceita pela Meta",
+  sent: "Enviada",
   failed: "Falhou",
   unknown: "Resultado incerto",
   cancelled: "Cancelada",
@@ -38,7 +38,7 @@ export const JOB_STATUS_LABEL = {
 } as const;
 
 export const DELIVERY_STATUS_LABEL = {
-  accepted: "Aceita pela Meta",
+  accepted: "Enviada",
   delivered: "Entregue",
   read: "Lida",
   failed: "Falhou",

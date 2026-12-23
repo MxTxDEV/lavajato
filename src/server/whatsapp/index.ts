@@ -1,8 +1,9 @@
+import { evolutionConfigured } from "./evolution-client";
 import { MetaCloudProvider } from "./meta-provider";
 import type { WhatsAppProvider } from "./provider";
 import { SimulatorProvider } from "./simulator-provider";
 
-export type ProviderMode = "meta" | "simulator" | "disabled";
+export type ProviderMode = "meta" | "evolution" | "simulator" | "disabled";
 
 export function providerMode(): ProviderMode {
   const m = process.env.WHATSAPP_PROVIDER;
@@ -11,6 +12,8 @@ export function providerMode(): ProviderMode {
     return "simulator";
   }
   if (m === "meta") return "meta";
+  // Sem URL e chave não há como enviar: o app segue só com o botão manual.
+  if (m === "evolution") return evolutionConfigured() ? "evolution" : "disabled";
   return "disabled";
 }
 
@@ -20,6 +23,7 @@ export function setProviderForTests(p: WhatsAppProvider | null) {
   override = p;
 }
 
+/** Provedores com templates (Meta e simulador). A Evolution envia texto livre: ver evolution-client.ts. */
 export function getProvider(): WhatsAppProvider | null {
   if (override) return override;
   const mode = providerMode();
